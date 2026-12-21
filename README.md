@@ -48,7 +48,9 @@ from uuid import UUID
 from sdk.client import Control
 
 # Persist TRACE_ID once per task in your own job store.
-control = Control(os.environ["CONTROL_URL"], os.environ["CONTROL_TOKEN"], UUID(os.environ["TRACE_ID"]))
+control = Control(
+    os.environ["CONTROL_URL"], os.environ["CONTROL_TOKEN"], UUID(os.environ["TRACE_ID"])
+)
 state = control.start("catalog_lookup", "v1", "dev")
 if state["status"] == "running" and not state["checkpoint"]:
     if control.authorize("read_1", "catalog", {"item": 42}):
