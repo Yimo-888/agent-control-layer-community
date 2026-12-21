@@ -9,6 +9,8 @@ from statistics import median
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
+from config.language import console_translation
+
 
 class Observation(BaseModel):
     """One redacted result from an agent or a trusted grader."""
@@ -22,11 +24,12 @@ class Observation(BaseModel):
 
 def score(cases: dict[str, str], results: bytes, rates: list[Decimal]) -> str:
     """Report accuracy, nearest-rank p95, usage and estimated single-model cost."""
+    _ = console_translation()
     rows = TypeAdapter(dict[str, Observation]).validate_json(results)
     if not cases or rows.keys() != cases.keys():
-        raise ValueError("Expected one result per case, with the same IDs")
+        raise ValueError(_("Expected one result per case, with the same IDs"))
     if len(rates) != 2 or any(not rate.is_finite() or rate < 0 for rate in rates):
-        raise ValueError("Supply two nonnegative USD prices per million tokens")
+        raise ValueError(_("Supply two nonnegative USD prices per million tokens"))
     misses = [key for key, expected in cases.items() if rows[key].outcome != expected]
     times = sorted(row.ms for row in rows.values())
     inputs = sum(row.inputs for row in rows.values())
@@ -34,9 +37,10 @@ def score(cases: dict[str, str], results: bytes, rates: list[Decimal]) -> str:
     cost = (inputs * rates[0] + outputs * rates[1]) / 1_000_000
     n = len(rows)
     return (
-        f"{n - len(misses)}/{n} passed ({1 - len(misses) / n:.1%}) | "
-        f"median {median(times):g} ms | p95 {times[math.ceil(n * 0.95) - 1]} ms | "
-        f"{inputs + outputs} tokens | USD {cost:.6f} | misses {', '.join(misses) or 'none'}"
+        f"{n - len(misses)}/{n} {_('passed')} ({1 - len(misses) / n:.1%}) | "
+        f"{_('median')} {median(times):g} ms | p95 {times[math.ceil(n * 0.95) - 1]} ms | "
+        f"{inputs + outputs} tokens | USD {cost:.6f} | "
+        f"{_('misses')} {', '.join(misses) or _('none')}"
     )
 
 

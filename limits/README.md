@@ -1,5 +1,7 @@
 # limits
 
+**English** · [简体中文](README.zh-CN.md)
+
 **Purpose:** Order limits in USD at three levels (agent, team, company), each approver's own approval limit, the rules engine that decides whether an order may go ahead or must go to approval, and the limit settings screen. It does not check whether the agent is paused; `agents.services.runnable_agent` does that.
 
 **Where a limit is stored:** in the `order_limit` column of `Company`, `Team`, `Agent` and `User` (`accounts.models.HasOrderLimit`). It is a `Decimal` with two decimal places, in USD. Empty means no limit is set at that level. A person's limit is the largest order that approver may approve themselves. It is not a level of the lookup.

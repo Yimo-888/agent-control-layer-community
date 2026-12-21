@@ -7,6 +7,7 @@ from django.contrib.auth.admin import UserAdmin
 from django.db import models, transaction
 from django.forms import ModelForm
 from django.http import HttpRequest, HttpResponse
+from django.utils.translation import gettext_lazy as _
 
 from accounts.models import Company, Team, User
 from audit.services import form_changes, record
@@ -60,11 +61,11 @@ class CompanyUserAdmin(NoDelete, Audited, UserAdmin[User]):
 
     fieldsets = (
         *(UserAdmin.fieldsets or ()),
-        ("Company", {"fields": ("company", "team", "role")}),
+        (_("Company"), {"fields": ("company", "team", "role")}),
     )
     add_fieldsets = (
         *UserAdmin.add_fieldsets,
-        ("Company", {"fields": ("company", "team", "role")}),
+        (_("Company"), {"fields": ("company", "team", "role")}),
     )
 
     def user_change_password(

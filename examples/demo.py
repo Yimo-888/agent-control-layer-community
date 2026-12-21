@@ -9,6 +9,7 @@ from wsgiref.simple_server import make_server
 
 from django.db import transaction
 
+from config.language import console_translation
 from examples.agent import run
 from sdk.client import Control
 
@@ -40,12 +41,13 @@ def provision() -> tuple[str, str, str]:
 
 def main() -> None:
     """Bind before creating credentials. Use the restricted database role."""
+    _ = console_translation()
     if (os.getenv("DEBUG"), os.getenv("POSTGRES_HOST"), os.getenv("POSTGRES_DB")) != (
         "1",
         "127.0.0.1",
         "control_community",
     ):
-        raise SystemExit("Use the local demo configuration only")
+        raise SystemExit(_("Use the local demo configuration only"))
     os.environ["POSTGRES_USER"] = os.environ["POSTGRES_APP_USER"]
     os.environ["POSTGRES_PASSWORD"] = os.environ["POSTGRES_APP_PASSWORD"]
     from config.wsgi import application
@@ -57,13 +59,21 @@ def main() -> None:
             user, password, token = provision()
             control = Control(URL, token, uuid4())
             status = run(control)
-            print(f"Open {URL}/runs/\nUsername {user}\nPassword {password}", flush=True)
-            print("Select Catalog agent, then Use another source. Refresh to see the result.")
+            print(_("Open %(url)s") % {"url": f"{URL}/runs/"})
+            print(_("Username"), user)
+            print(_("Password"), password, flush=True)
+            print(
+                _("Select Catalog agent, then Use another source. Refresh to see the result."),
+                flush=True,
+            )
             while status == "waiting":
                 sleep(2)
                 if control.status()["status"] != "waiting":
                     status = run(control)
-            print(f"Task {status}. Press Ctrl+C to close the demo.", flush=True)
+            print(
+                _("Task %(status)s. Press Ctrl+C to close the demo.") % {"status": _(status)},
+                flush=True,
+            )
             thread.join()
         except KeyboardInterrupt:
             pass

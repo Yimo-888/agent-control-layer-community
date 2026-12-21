@@ -1,5 +1,7 @@
 # Connect an enterprise agent
 
+**English** · [简体中文](README.zh-CN.md)
+
 Use the existing Django deployment and run migrations before starting the server. Company administrators can open **Agents → Connection**, save a policy, issue a random key once and resume the agent. Rotating or revoking a key takes effect on the next request. Use a separate registration for each trust boundary. The Shopify flow has its own order policies.
 
 Use any HTTP client or the standalone [Python client](../sdk/client.py). The server doesn't import or execute tenant code. In production, terminate TLS at your trusted proxy and keep secrets in the host's credential store. Do not log request headers or bodies at the proxy. Use the restricted database role described in [Operations](../docs/operations.md).

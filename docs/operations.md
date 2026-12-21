@@ -1,5 +1,7 @@
 # Running the community edition
 
+**English** · [简体中文](operations.zh-CN.md)
+
 Use a dedicated development checkout with [uv](https://docs.astral.sh/uv/) and Docker Compose. The local setup uses Python 3.12, PostgreSQL and Redis. Allocate ports 15432 and 16379 on loopback to the two data services. The demo web server uses port 8000.
 
 ## Create your first company

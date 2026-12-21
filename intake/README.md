@@ -1,5 +1,7 @@
 # intake
 
+**English** · [简体中文](README.zh-CN.md)
+
 **Purpose:** Shopify webhook intake. It receives each order from a shop, checks Shopify's signature, and handles the order once in a Celery task: the rules engine allows it or it goes to the approval inbox. It reads from Shopify only. Nothing is written to Shopify, and no LLM is called yet.
 
 **Main parts:**

@@ -1,5 +1,7 @@
 # accounts
 
+**English** · [简体中文](README.zh-CN.md)
+
 **Purpose:** Companies, teams, users and roles, plus login and logout. Every other module scopes its data to a `Company` from here. Failed logins are rate limited. Invites and password reset are backlog items.
 
 **Main parts:**

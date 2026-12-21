@@ -1,10 +1,16 @@
 # Agent Control Layer · Community Edition
 
-[简体中文](docs/README.zh-CN.md) · [Connect an agent](runtime/README.md) · [Operations](docs/operations.md) · [Contributing](CONTRIBUTING.md) · [Apache 2.0](LICENSE)
+**English** · [简体中文](docs/README.zh-CN.md) · [Connect an agent](runtime/README.md) · [Operations](docs/operations.md) · [Contributing](CONTRIBUTING.md) · [Apache 2.0](LICENSE)
 
 **See where a task stopped, decide what the agent may do next, and verify how it finished.**
 
 A self-hosted control plane for agents you already run. Register multiple agents per company, give each a tool policy and a revocable key, and inspect their reported decisions, tool calls and estimated costs in a shared dashboard. No model provider is required for the demo.
+
+## Language
+
+The web app opens in English. Select **简体中文** on the login page or in the dashboard to switch to Simplified Chinese. Select **English** to switch back. The browser remembers your choice for one year. Event keys, tool identifiers, API values and user content keep their original spelling.
+
+The demo and evaluation commands print English by default. Prefix either command with `CONTROL_LANGUAGE=zh-hans` for Chinese prompts and results. The browser has its own language setting.
 
 ## Run a blocked task locally
 
@@ -76,3 +82,14 @@ The [Python client](sdk/client.py) uses the standard library. Any HTTP client ca
 ## Open core
 
 This repository contains the self-hosted community edition under [Apache-2.0](LICENSE). All features above run without a license server. The [edition policy](docs/editions.md) explains the planned commercial scope. See [security reporting](SECURITY.md) before sharing logs.
+
+## Documentation
+
+Start with the [code review guide](docs/review.md) or the [operations guide](docs/operations.md). Each guide has a matching Simplified Chinese edition.
+
+| Guide | Topics |
+| --- | --- |
+| [Configuration](config/README.md) · [Accounts](accounts/README.md) | Settings, roles, company access and sign-in |
+| [Agents](agents/README.md) · [Runtime](runtime/README.md) | Registration, tool policies, feedback and recovery |
+| [Limits](limits/README.md) · [Approvals](approvals/README.md) · [Order intake](intake/README.md) | Order policies and review |
+| [Audit](audit/README.md) · [Evaluations](evals/README.md) | Trace history and regression reports |

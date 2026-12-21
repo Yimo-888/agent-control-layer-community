@@ -1,5 +1,7 @@
 # config
 
+**English** · [简体中文](README.zh-CN.md)
+
 **Purpose:** Project-wide Django configuration. No business rules live here.
 
 **Main parts:**
@@ -13,3 +15,7 @@
 - `wsgi.py`: entry point for production servers.
 
 **How to test:** `uv run --env-file .env pytest tests/test_config.py tests/test_celery.py tests/test_health.py`
+
+## Language
+
+[Language selection](language.py) uses English until a visitor selects Simplified Chinese. Django's language view sets a one-year cookie. Browser preferences affect presentation only. The demo and evaluation tools support `CONTROL_LANGUAGE=zh-hans` separately. See [translation maintenance](../CONTRIBUTING.md).

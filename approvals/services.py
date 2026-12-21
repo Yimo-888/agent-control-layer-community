@@ -5,6 +5,7 @@ from decimal import Decimal
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.utils.translation import gettext
 
 from accounts.models import Role, User
 from agents.models import Agent
@@ -102,5 +103,8 @@ def resolve(approval: Approval, status: Status, actor: User | AnonymousUser) -> 
     with transaction.atomic():
         locked = Approval.objects.select_for_update().get(pk=approval.pk)
         if locked.status != Status.PENDING:
-            raise AlreadyDecidedError(f"{locked} was already {locked.status}.")
+            raise AlreadyDecidedError(
+                gettext("Order %(order)s was already %(status)s.")
+                % {"order": locked.order_ref, "status": gettext(locked.status)}
+            )
         save_change(locked, "status", status, company=locked.company, actor=actor, action=status)

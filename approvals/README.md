@@ -1,5 +1,7 @@
 # approvals
 
+**English** · [简体中文](README.zh-CN.md)
+
 **Purpose:** The approval inbox. An order that the rules engine does not allow becomes a pending approval; an admin or approver approves or rejects it once. In v1 a decision is only recorded. Nothing is written to Shopify.
 
 **Main parts:**

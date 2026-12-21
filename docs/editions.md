@@ -1,5 +1,7 @@
 # Community and enterprise scope
 
+**English** · [简体中文](editions.zh-CN.md)
+
 All project code, documentation, tests and examples in this repository are released under [Apache-2.0](../LICENSE). External dependencies and services retain their own terms. You can run the community edition independently. No subscription or proprietary runtime is required.
 
 | Available here | Potential separate commercial work |

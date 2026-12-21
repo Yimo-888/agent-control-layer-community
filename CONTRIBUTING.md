@@ -1,5 +1,7 @@
 # Contributing
 
+**English** · [简体中文](CONTRIBUTING.zh-CN.md)
+
 Small, focused pull requests are welcome. For a bug, describe the observed behavior, expected behavior and a minimal synthetic example. Report suspected security issues [privately](SECURITY.md).
 
 ## Local checks
@@ -27,3 +29,14 @@ Use `uv run --locked --env-file .env pytest --no-cov tests/test_connector.py` fo
 - Update the relevant module README and test the examples you change.
 - Use synthetic fixtures. Keep private extensions, real credentials, customer data and logs out of commits. Review the complete staged diff before pushing.
 - Submit only material you can contribute under the project's [Apache 2.0 license](LICENSE).
+
+## Localization
+
+Keep English as the source language. Pair each Markdown guide with a Simplified Chinese version and link them in both directions. Use Django translation tags for UI strings and keep protocol values stable.
+
+Update [the Chinese catalog](locale/zh_Hans/LC_MESSAGES/django.po), preserving placeholders. Keep one message and one translation per entry without wrapping. Compile with GNU gettext and commit both the source and compiled catalogs. End users can run the app without installing gettext.
+
+```sh
+msgfmt --check-format -o locale/zh_Hans/LC_MESSAGES/django.mo locale/zh_Hans/LC_MESSAGES/django.po
+uv run --locked --env-file .env pytest --no-cov tests/test_language.py
+```

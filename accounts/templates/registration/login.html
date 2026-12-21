@@ -1,9 +1,10 @@
 {% extends "base.html" %}
+{% load i18n %}
 {% block content %}
-<h1>Log in</h1>
+<h1>{% translate "Log in" %}</h1>
 <form method="post">
   {% csrf_token %}
   {{ form.as_p }}
-  <button>Log in</button>
+  <button>{% translate "Log in" %}</button>
 </form>
 {% endblock %}

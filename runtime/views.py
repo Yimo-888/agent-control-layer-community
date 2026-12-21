@@ -11,6 +11,7 @@ from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.decorators import method_decorator
+from django.utils.translation import gettext
 from django.views import View
 from django.views.decorators.cache import never_cache
 from django.views.generic import ListView
@@ -147,6 +148,6 @@ class Detail(CompanyMixin, View):
             )
         except (Conflict, AgentNotRunnableError):
             return HttpResponse(
-                "The pending step or permission changed. Reload the run.", status=409
+                gettext("The pending step or permission changed. Reload the run."), status=409
             )
         return redirect("runtime-detail", pk=pk)

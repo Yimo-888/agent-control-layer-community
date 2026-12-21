@@ -1,12 +1,13 @@
 {% extends "base.html" %}
+{% load i18n %}
 {% block content %}
-<h1>Teams</h1>
+<h1>{% translate "Teams" %}</h1>
 <ul>
   {% for team in object_list %}
   <li>{% if view.can_edit %}<a href="{% url 'team-edit' team.pk %}">{{ team.name }}</a>{% else %}{{ team.name }}{% endif %}</li>
   {% empty %}
-  <li>No teams yet.</li>
+  <li>{% translate "No teams yet." %}</li>
   {% endfor %}
 </ul>
-{% if view.can_edit %}<a href="{% url 'team-add' %}">Add team</a>{% endif %}
+{% if view.can_edit %}<a href="{% url 'team-add' %}">{% translate "Add team" %}</a>{% endif %}
 {% endblock %}

@@ -1,24 +1,26 @@
 {% extends "runtime/layout.html" %}
+{% load i18n %}
 {% block content %}
-<header><h1>{{ agent.name }}</h1><a href="{% url 'runtime-runs' %}">View runs</a></header>
+<header><h1>{{ agent.name }}</h1><a href="{% url 'runtime-runs' %}">{% translate "View runs" %}</a></header>
 <section>
-<h2>Connection · {% if connected %}Key active{% else %}No key{% endif %}</h2>
-{% if secret %}<p>Copy the key now. Store it in the connector's secret manager.</p><pre>{{ secret }}</pre>{% endif %}
+<h2>{% translate "Connection" %} · {% if connected %}{% translate "Key active" %}{% else %}{% translate "No key" %}{% endif %}</h2>
+{% if secret %}<p>{% translate "Copy the key now. Store it in the connector's secret manager." %}</p><pre>{{ secret }}</pre>{% endif %}
 <form method="post" class="actions">{% csrf_token %}
-<button name="action" value="rotate">{% if connected %}Replace current key{% else %}Issue key{% endif %}</button>
-{% if connected %}<button name="action" value="revoke">Revoke key</button>{% endif %}
+<button name="action" value="rotate">{% if connected %}{% translate "Replace current key" %}{% else %}{% translate "Issue key" %}{% endif %}</button>
+{% if connected %}<button name="action" value="revoke">{% translate "Revoke key" %}</button>{% endif %}
 </form>
-<p><code>PUT /api/v1/runs/&lt;uuid&gt;/</code> starts a run. Use POST for steps and GET for progress.</p>
+<p><code>PUT /api/v1/runs/&lt;uuid&gt;/</code> {% translate "starts a run. Use POST for steps and GET for progress." %}</p>
 </section>
-<section><h2>Tool permissions and budgets</h2>
-<p>Only listed reads are allowed. Tickets need administrator approval. Enter input and output prices in USD per million tokens.</p>
-<details><summary>Example policy</summary>
+<section><h2>{% translate "Tool permissions and budgets" %}</h2>
+<p>{% translate "Only listed reads are allowed. Tickets need administrator approval. Enter input and output prices in USD per million tokens." %}</p>
+<details><summary>{% translate "Example policy" %}</summary>
 <pre>{"reads":{"lookup":{"item":{"type":"integer","minimum":1}}},
  "max_calls":10,"max_tokens":100000,"tickets":false,
  "prices":{"example-model":["1.00","4.00"]}}</pre>
-For financial research, paste the output from <code>python -m finagent.managed --policy</code>.</details>
-{% if error %}<p role="alert">Invalid policy. Check field types, bounds and price strings. The saved policy is shown below.</p>{% endif %}
+{% translate "For financial research, paste the output from" %} <code>python -m finagent.managed --policy</code>.
+</details>
+{% if error %}<p role="alert">{% translate "Invalid policy. Check field types, bounds and price strings. The saved policy is shown below." %}</p>{% endif %}
 <form method="post">{% csrf_token %}
-<textarea aria-label="Policy JSON" name="policy" rows="16" required maxlength="32768">{{ policy }}</textarea>
-<button name="action" value="policy">Save policy</button></form></section>
+<textarea aria-label="{% translate 'Policy JSON' %}" name="policy" rows="16" required maxlength="32768">{{ policy }}</textarea>
+<button name="action" value="policy">{% translate "Save policy" %}</button></form></section>
 {% endblock %}

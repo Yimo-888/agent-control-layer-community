@@ -1,0 +1,698 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Agent Control Layer Community\n"
+"Language: zh_Hans\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#, python-format
+msgid "%(actor)s changed %(label)s: %(target)s from %(previous)s to %(current)s"
+msgstr "%(actor)s 将%(label)s「%(target)s」的限额从 %(previous)s 改为 %(current)s"
+
+#, python-format
+msgid "%(inputs)s in / %(outputs)s out"
+msgstr "输入 %(inputs)s / 输出 %(outputs)s"
+
+#, python-format
+msgid "%(total)s tokens"
+msgstr "共 %(total)s 个 token"
+
+msgid "(platform staff)"
+msgstr "（平台工作人员）"
+
+msgid "A company needs at least one active admin. Make another member an admin first."
+msgstr "公司至少需要一名启用的管理员，请先将其他成员设为管理员。"
+
+msgid "Account locked: too many login attempts. Please try again later."
+msgstr "登录尝试次数过多，账号已锁定。请稍后重试。"
+
+msgid "Accounts"
+msgstr "账号管理"
+
+msgid "Action"
+msgstr "操作"
+
+msgid "Active"
+msgstr "启用"
+
+msgid "Add agent"
+msgstr "添加智能体"
+
+msgid "Add team"
+msgstr "添加团队"
+
+msgid "Admin"
+msgstr "管理员"
+
+msgid "Agent"
+msgstr "智能体"
+
+msgid "Agent control layer"
+msgstr "智能体管理平台"
+
+msgid "Agent limit settings"
+msgstr "智能体限额设置"
+
+msgid "Agent paused"
+msgstr "智能体已暂停"
+
+msgid "Agent runs"
+msgstr "智能体任务"
+
+msgid "Agents"
+msgstr "智能体"
+
+msgid "All runs"
+msgstr "全部任务"
+
+msgid "Amount"
+msgstr "金额"
+
+msgid "An unexpected error occurred. Please try again later."
+msgstr "发生意外错误，请稍后重试。"
+
+msgid "Apply limit"
+msgstr "应用限额"
+
+msgid "Approval limit"
+msgstr "审批限额"
+
+msgid "Approvals"
+msgstr "审批"
+
+msgid "Approve"
+msgstr "批准"
+
+msgid "Approver"
+msgstr "审批人"
+
+msgid "Ask the source owner to confirm access. Retry only after access is granted, or switch to an authorized source."
+msgstr "请向数据源负责人确认权限。获得授权后再重试，或改用其他已获授权的数据源。"
+
+msgid "Audit log"
+msgstr "审计日志"
+
+msgid "Changes"
+msgstr "变更"
+
+msgid "Check service health and network access from the connector host. Review the attempt count before retrying."
+msgstr "请在连接器所在主机检查服务状态和网络连接。重试前请查看已尝试的次数。"
+
+msgid "Check the source quota and wait for the rate limit to clear. Reduce worker concurrency if this repeats."
+msgstr "请检查数据源配额并等待限流解除。若反复出现，请降低并发量。"
+
+msgid "Company"
+msgstr "公司"
+
+msgid "Connection"
+msgstr "连接设置"
+
+msgid "Copy the key now. Store it in the connector's secret manager."
+msgstr "请立即复制密钥，并存入连接器的密钥管理器。"
+
+msgid "Cost unavailable"
+msgstr "暂无费用信息"
+
+#, python-format
+msgid "Create an internal %(category)s ticket for %(reference)s"
+msgstr "为 %(reference)s 创建内部工单，类别为%(category)s"
+
+msgid "Create ticket"
+msgstr "创建工单"
+
+msgid "Description"
+msgstr "描述"
+
+msgid "Earlier"
+msgstr "上一页"
+
+msgid "Edit limit"
+msgstr "编辑限额"
+
+#, python-format
+msgid "Effective limit for %(agent)s"
+msgstr "%(agent)s 的实际限额"
+
+#, python-format
+msgid "Est. $%(amount)s"
+msgstr "预计费用 $%(amount)s"
+
+msgid "Example policy"
+msgstr "示例策略"
+
+msgid "Expected one result per case, with the same IDs"
+msgstr "每个用例应有一条结果，且两组用例 ID 必须一致"
+
+msgid "Find by trace ID"
+msgstr "按追踪 ID 查找"
+
+msgid "Find run"
+msgstr "查找任务"
+
+msgid "For example x.myshopify.com"
+msgstr "例如 x.myshopify.com"
+
+msgid "For financial research, paste the output from"
+msgstr "接入金融研究智能体时，请粘贴以下命令的输出"
+
+msgid "Guidance to the connector · omit credentials and private data"
+msgstr "给连接器的指引 · 请勿填写凭据或隐私数据"
+
+msgid "If no limit is set at any level, every order goes to approval."
+msgstr "如果所有层级都没有设置限额，则每笔订单均需审批。"
+
+#, python-format
+msgid "In effect for %(agent)s"
+msgstr "对 %(agent)s 生效"
+
+#, python-format
+msgid "Inherited from %(label)s: %(source)s."
+msgstr "继承自%(label)s「%(source)s」。"
+
+msgid "Intake"
+msgstr "订单接入"
+
+msgid "Invalid amount"
+msgstr "金额无效"
+
+msgid "Invalid policy. Check field types, bounds and price strings. The saved policy is shown below."
+msgstr "策略无效，请检查字段类型、取值范围和单价字符串。下方显示的是此前保存的策略。"
+
+msgid "Issue key"
+msgstr "生成密钥"
+
+msgid "Key active"
+msgstr "密钥有效"
+
+msgid "Language"
+msgstr "语言"
+
+msgid "Later"
+msgstr "下一页"
+
+msgid "Leave the amount empty to remove the limit."
+msgstr "留空可移除该限额。"
+
+msgid "Level"
+msgstr "层级"
+
+msgid "Limit (USD)"
+msgstr "限额（美元）"
+
+msgid "Limits"
+msgstr "限额"
+
+msgid "Limits by level"
+msgstr "各级限额"
+
+msgid "Log in"
+msgstr "登录"
+
+#, python-format
+msgid "Log out %(name)s"
+msgstr "退出登录 %(name)s"
+
+msgid "Manage connections"
+msgstr "管理连接"
+
+msgid "Match the trace and step ID to the connector log. Confirm the fix before retrying. Alternative tools still require permission."
+msgstr "请在连接器日志中核对追踪 ID 和步骤 ID。确认修复后再重试，备用工具也需要授权。"
+
+msgid "Members"
+msgstr "成员"
+
+msgid "Missing model rate"
+msgstr "缺少模型单价"
+
+msgid "Model calls"
+msgstr "模型调用次数"
+
+msgid "Name"
+msgstr "名称"
+
+msgid "Needs review"
+msgstr "待人工处理"
+
+msgid "Newer"
+msgstr "较新记录"
+
+msgid "No agents yet."
+msgstr "还没有智能体。"
+
+msgid "No key"
+msgstr "尚无密钥"
+
+msgid "No limit has been changed yet."
+msgstr "暂无限额变更。"
+
+msgid "No limit is set. Every order goes to approval."
+msgstr "尚未设置限额，所有订单均需审批。"
+
+msgid "No limit set"
+msgstr "未设置限额"
+
+msgid "No order is waiting for approval."
+msgstr "暂无待审批订单。"
+
+msgid "No runs in this view."
+msgstr "当前视图中没有任务。"
+
+msgid "No teams yet."
+msgstr "还没有团队。"
+
+msgid "Not set"
+msgstr "未设置"
+
+msgid "Nothing recorded yet."
+msgstr "暂无记录。"
+
+msgid "Older"
+msgstr "较早记录"
+
+msgid "Only listed reads are allowed. Tickets need administrator approval. Enter input and output prices in USD per million tokens."
+msgstr "只允许清单中的读取操作。创建工单需要管理员批准。请按每百万 token 的美元价格填写输入和输出单价。"
+
+#, python-format
+msgid "Open %(url)s"
+msgstr "打开 %(url)s"
+
+msgid "Order"
+msgstr "订单"
+
+#, python-format
+msgid "Order %(order)s was already %(status)s."
+msgstr "订单 %(order)s 已经%(status)s。"
+
+msgid "Order limit (USD)"
+msgstr "订单限额（美元）"
+
+#, python-format
+msgid "Orders above %(limit)s USD go to approval."
+msgstr "超过 %(limit)s 美元的订单需审批。"
+
+msgid "Over the limit"
+msgstr "超出限额"
+
+msgid "Page not found."
+msgstr "页面不存在。"
+
+msgid "Password"
+msgstr "密码"
+
+msgid "Pause"
+msgstr "暂停"
+
+msgid "Paused"
+msgstr "已暂停"
+
+msgid "Person"
+msgstr "个人"
+
+msgid "Policy JSON"
+msgstr "策略 JSON"
+
+msgid "Reason"
+msgstr "原因"
+
+msgid "Recent changes"
+msgstr "近期变更"
+
+msgid "Refresh"
+msgstr "刷新"
+
+msgid "Reject"
+msgstr "拒绝"
+
+msgid "Replace current key"
+msgstr "更换当前密钥"
+
+msgid "Reset to inherited"
+msgstr "恢复继承"
+
+msgid "Resume"
+msgstr "恢复运行"
+
+msgid "Retry after fix"
+msgstr "修复后重试"
+
+msgid "Revoke key"
+msgstr "吊销密钥"
+
+msgid "Role"
+msgstr "角色"
+
+msgid "Runs"
+msgstr "任务"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "Save policy"
+msgstr "保存策略"
+
+msgid "Select Catalog agent, then Use another source. Refresh to see the result."
+msgstr "在网页选择简体中文，打开 Catalog agent，点击“改用其他数据源”，刷新查看结果。"
+
+msgid "Set on the agent itself."
+msgstr "限额由智能体自身设置。"
+
+msgid "Status"
+msgstr "状态"
+
+msgid "Stop task"
+msgstr "停止任务"
+
+msgid "Supply two nonnegative USD prices per million tokens"
+msgstr "请提供两个非负的每百万 token 美元单价"
+
+#, python-format
+msgid "Task %(status)s. Press Ctrl+C to close the demo."
+msgstr "任务状态为%(status)s。按 Ctrl+C 结束演示。"
+
+msgid "Team"
+msgstr "团队"
+
+msgid "Teams"
+msgstr "团队"
+
+msgid "The agent must belong to the same company."
+msgstr "智能体必须属于同一家公司。"
+
+#, python-format
+msgid "The company of a %(object)s cannot be changed."
+msgstr "无法更改%(object)s所属的公司。"
+
+msgid "The most specific limit that is set wins. Levels without a limit inherit the one above."
+msgstr "优先使用最具体的限额，未设置时继承上一级的值。"
+
+msgid "The pending step or permission changed. Reload the run."
+msgstr "待处理步骤或权限已变更，请重新加载任务。"
+
+msgid "The team must belong to the same company."
+msgstr "团队必须属于同一家公司。"
+
+msgid "The worker stopped during a model request. Check the provider's usage log first. A retry can incur another charge."
+msgstr "执行进程在请求模型时中断。请先核对服务商用量记录，重试可能再次计费。"
+
+msgid "This name is already used in your company."
+msgstr "公司内已有相同名称。"
+
+msgid "Timeline"
+msgstr "时间线"
+
+msgid "Tool permissions and budgets"
+msgstr "工具权限与预算"
+
+msgid "Unreadable"
+msgstr "无法读取"
+
+msgid "Usage and outcomes reported by connector"
+msgstr "用量和结果由连接器上报"
+
+msgid "Use another source"
+msgstr "改用其他数据源"
+
+msgid "Use the local demo configuration only"
+msgstr "请仅使用本地演示配置"
+
+msgid "Username"
+msgstr "用户名"
+
+msgid "View audit log"
+msgstr "查看审计日志"
+
+msgid "View runs"
+msgstr "查看任务"
+
+msgid "Viewer"
+msgstr "查看者"
+
+msgid "Waiting since (UTC)"
+msgstr "开始等待时间（UTC）"
+
+msgid "What"
+msgstr "对象"
+
+msgid "When (UTC)"
+msgstr "时间（UTC）"
+
+msgid "Who"
+msgstr "操作人"
+
+msgid "Wrong currency"
+msgstr "币种不符"
+
+msgid "You do not have permission to view this page."
+msgstr "你没有权限查看此页面。"
+
+msgid "access"
+msgstr "访问权限"
+
+msgid "agent"
+msgstr "智能体"
+
+msgid "alternate"
+msgstr "改用其他数据源"
+
+msgid "approval requested"
+msgstr "申请审批"
+
+msgid "approve"
+msgstr "批准"
+
+msgid "approved"
+msgstr "批准"
+
+msgid "attempts"
+msgstr "尝试次数"
+
+msgid "blocked"
+msgstr "执行受阻"
+
+msgid "bug"
+msgstr "故障"
+
+msgid "category"
+msgstr "类别"
+
+msgid "choice"
+msgstr "选择"
+
+msgid "code"
+msgstr "代码"
+
+msgid "companies"
+msgstr "公司"
+
+msgid "company"
+msgstr "公司"
+
+msgid "connection policy"
+msgstr "更新连接策略"
+
+msgid "connection revoke"
+msgstr "吊销密钥"
+
+msgid "connection rotate"
+msgstr "生成新密钥"
+
+msgid "create_ticket"
+msgstr "申请工单"
+
+msgid "created"
+msgstr "已创建"
+
+msgid "decision"
+msgstr "决策"
+
+msgid "description"
+msgstr "描述"
+
+msgid "domain"
+msgstr "域名"
+
+msgid "environment"
+msgstr "环境"
+
+msgid "failed"
+msgstr "失败"
+
+msgid "fields"
+msgstr "字段"
+
+msgid "finish"
+msgstr "结束任务"
+
+msgid "for"
+msgstr "对应步骤"
+
+msgid "goal"
+msgstr "目标"
+
+msgid "human response"
+msgstr "人工反馈"
+
+msgid "inputs"
+msgstr "输入"
+
+msgid "is_active"
+msgstr "启用"
+
+msgid "key"
+msgstr "事件键"
+
+msgid "limit changed"
+msgstr "修改限额"
+
+msgid "logged in"
+msgstr "已登录"
+
+msgid "logged out"
+msgstr "已退出登录"
+
+msgid "login failed"
+msgstr "登录失败"
+
+msgid "median"
+msgstr "中位数"
+
+msgid "misses"
+msgstr "未通过的用例"
+
+msgid "model"
+msgstr "模型"
+
+msgid "ms"
+msgstr "耗时（毫秒）"
+
+msgid "name"
+msgstr "名称"
+
+msgid "none"
+msgstr "无"
+
+msgid "not set"
+msgstr "未设置"
+
+#, python-format
+msgid "operator #%(actor)s"
+msgstr "操作人 #%(actor)s"
+
+msgid "order limit"
+msgstr "订单限额"
+
+msgid "order_limit"
+msgstr "订单限额"
+
+msgid "outputs"
+msgstr "输出"
+
+msgid "passed"
+msgstr "通过"
+
+msgid "password changed"
+msgstr "已修改密码"
+
+msgid "paused"
+msgstr "已暂停"
+
+msgid "quality"
+msgstr "质量"
+
+msgid "read"
+msgstr "读取授权"
+
+msgid "reference"
+msgstr "业务编号"
+
+msgid "rejected"
+msgstr "拒绝"
+
+msgid "result"
+msgstr "工具结果"
+
+msgid "resumed"
+msgstr "已恢复"
+
+msgid "retry"
+msgstr "重试"
+
+msgid "role"
+msgstr "角色"
+
+msgid "run allowed"
+msgstr "订单已放行"
+
+msgid "run held"
+msgstr "订单待审批"
+
+msgid "run stopped"
+msgstr "订单已停止"
+
+msgid "running"
+msgstr "运行中"
+
+msgid "shop"
+msgstr "店铺"
+
+msgid "shops"
+msgstr "店铺"
+
+msgid "sources"
+msgstr "来源"
+
+msgid "started"
+msgstr "开始任务"
+
+msgid "starts a run. Use POST for steps and GET for progress."
+msgstr "可启动任务。使用 POST 记录步骤，使用 GET 查询进度。"
+
+msgid "status"
+msgstr "状态"
+
+msgid "stop"
+msgstr "停止"
+
+msgid "stopped"
+msgstr "已停止"
+
+msgid "succeeded"
+msgstr "已成功"
+
+msgid "system"
+msgstr "系统"
+
+msgid "team"
+msgstr "团队"
+
+msgid "teams"
+msgstr "团队"
+
+msgid "ticket"
+msgstr "工单"
+
+msgid "timeout"
+msgstr "超时"
+
+msgid "tool"
+msgstr "工具"
+
+msgid "updated"
+msgstr "已更新"
+
+msgid "usage"
+msgstr "模型用量"
+
+msgid "usd"
+msgstr "费用（美元）"
+
+msgid "user"
+msgstr "用户"
+
+msgid "version"
+msgstr "版本"
+
+msgid "waiting"
+msgstr "等待处理"

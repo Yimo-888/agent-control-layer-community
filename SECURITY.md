@@ -1,5 +1,7 @@
 # Reporting a security issue
 
+**English** · [简体中文](SECURITY.zh-CN.md)
+
 Please use [GitHub private vulnerability reporting](https://github.com/Yimo-888/agent-control-layer-community/security/advisories/new) for suspected security issues. If the form is unavailable, open an issue asking for a private contact channel without disclosing technical details.
 
 Include the affected commit, a minimal reproduction using synthetic data, the observed effect and the expected behavior. Omit credentials, user data, private prompts, live traces, cookies and database exports. Revoke exposed agent keys promptly.

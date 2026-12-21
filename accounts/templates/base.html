@@ -1,23 +1,26 @@
+{% load i18n %}
+{% get_current_language as language %}
 <!doctype html>
-<html lang="en">
+<html lang="{{ language }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {% block head %}{% endblock %}
-  <title>Agent control layer</title>
+  <title>{% translate "Agent control layer" %}</title>
 </head>
 <body>
+  {% include "language.html" %}
   {% if user.is_authenticated %}
   <nav>
-    {% if user.role != "viewer" %}<a href="{% url 'approval-list' %}">Approvals</a>{% endif %}
-    <a href="{% url 'agent-list' %}">Agents</a>
-    {% if view.can_edit %}<a href="{% url 'runtime-runs' %}">Runs</a>{% endif %}
-    <a href="{% url 'team-list' %}">Teams</a>
-    <a href="{% url 'member-list' %}">Members</a>
-    {% if view.can_edit %}<a href="{% url 'audit-list' %}">Audit log</a>{% endif %}
+    {% if user.role != "viewer" %}<a href="{% url 'approval-list' %}">{% translate "Approvals" %}</a>{% endif %}
+    <a href="{% url 'agent-list' %}">{% translate "Agents" %}</a>
+    {% if view.can_edit %}<a href="{% url 'runtime-runs' %}">{% translate "Runs" %}</a>{% endif %}
+    <a href="{% url 'team-list' %}">{% translate "Teams" %}</a>
+    <a href="{% url 'member-list' %}">{% translate "Members" %}</a>
+    {% if view.can_edit %}<a href="{% url 'audit-list' %}">{% translate "Audit log" %}</a>{% endif %}
     <form method="post" action="{% url 'logout' %}">
       {% csrf_token %}
-      <button>Log out {{ user.username }}</button>
+      <button>{% blocktranslate with name=user.username %}Log out {{ name }}{% endblocktranslate %}</button>
     </form>
   </nav>
   {% endif %}

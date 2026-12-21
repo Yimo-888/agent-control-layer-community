@@ -56,5 +56,5 @@ class ApprovalDecision(CompanyMixin, SingleObjectMixin[Approval], View):
         try:
             resolve(self.get_object(), self.status, request.user)
         except AlreadyDecidedError as error:
-            return HttpResponse(str(error), status=409)
+            return HttpResponse(str(error), status=409, content_type="text/plain; charset=utf-8")
         return redirect("approval-list")

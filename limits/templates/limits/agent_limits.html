@@ -1,47 +1,48 @@
 {% extends "base.html" %}
+{% load i18n %}
 {% block content %}
-<p>{{ agent.company }} &rsaquo; <a href="{% url 'agent-list' %}">Agents</a> &rsaquo; {{ agent }}</p>
-<h1>Agent limit settings</h1>
-<a href="{% url 'audit-list' %}">View audit log</a>
+<p>{{ agent.company }} &rsaquo; <a href="{% url 'agent-list' %}">{% translate "Agents" %}</a> &rsaquo; {{ agent }}</p>
+<h1>{% translate "Agent limit settings" %}</h1>
+<a href="{% url 'audit-list' %}">{% translate "View audit log" %}</a>
 
-<h2>Limits by level</h2>
-<p>The most specific limit that is set wins. Levels without a limit inherit the one above.</p>
+<h2>{% translate "Limits by level" %}</h2>
+<p>{% translate "The most specific limit that is set wins. Levels without a limit inherit the one above." %}</p>
 <table>
-  <tr><th>Level</th><th>Name</th><th>Limit (USD)</th><th>Status</th></tr>
+  <tr><th>{% translate "Level" %}</th><th>{% translate "Name" %}</th><th>{% translate "Limit (USD)" %}</th><th>{% translate "Status" %}</th></tr>
   {% for level, holder in rows %}
   <tr>
-    <td>{{ level }}</td>
+    <td>{% translate level %}</td>
     <td>{{ holder }}</td>
-    <td>{{ holder.order_limit|default_if_none:"Not set" }}</td>
-    <td>{% if level == "Person" %}Approval limit{% elif holder == source %}In effect for {{ agent }}{% endif %}</td>
+    <td>{{ holder.order_limit|default_if_none:_("Not set") }}</td>
+    <td>{% if level == "Person" %}{% translate "Approval limit" %}{% elif holder == source %}{% blocktranslate %}In effect for {{ agent }}{% endblocktranslate %}{% endif %}</td>
   </tr>
   {% endfor %}
 </table>
 
-<h2>Edit limit</h2>
+<h2>{% translate "Edit limit" %}</h2>
 <form method="post">
   {% csrf_token %}
   {{ form.as_p }}
-  <p>Leave the amount empty to remove the limit.</p>
-  <button>Apply limit</button>
-  <button name="reset" value="1">Reset to inherited</button>
+  <p>{% translate "Leave the amount empty to remove the limit." %}</p>
+  <button>{% translate "Apply limit" %}</button>
+  <button name="reset" value="1">{% translate "Reset to inherited" %}</button>
 </form>
 
-<h2>Effective limit for {{ agent }}</h2>
+<h2>{% blocktranslate %}Effective limit for {{ agent }}{% endblocktranslate %}</h2>
 {% if source %}
-<p>{{ limit }} USD. {% if source == agent %}Set on the agent itself.{% else %}Inherited from {{ source_level }}: {{ source }}.{% endif %} Orders above {{ limit }} USD go to approval.</p>
+<p>{{ limit }} USD. {% if source == agent %}{% translate "Set on the agent itself." %}{% else %}{% translate source_level as label %}{% blocktranslate %}Inherited from {{ label }}: {{ source }}.{% endblocktranslate %}{% endif %} {% blocktranslate %}Orders above {{ limit }} USD go to approval.{% endblocktranslate %}</p>
 {% else %}
-<p>No limit is set. Every order goes to approval.</p>
+<p>{% translate "No limit is set. Every order goes to approval." %}</p>
 {% endif %}
 
-<h2>Recent changes</h2>
+<h2>{% translate "Recent changes" %}</h2>
 <ul>
   {% for level, entry in changes %}
-  <li>{{ entry.actor }} changed {{ level }}: {{ entry.target_label }} from {{ entry.changes.order_limit.from|default_if_none:"not set" }} to {{ entry.changes.order_limit.to|default_if_none:"not set" }}<br>{{ entry.created_at|date:"Y-m-d H:i" }} UTC</li>
+  <li>{% translate level as label %}{% blocktranslate with actor=entry.actor target=entry.target_label previous=entry.changes.order_limit.from|default_if_none:_("not set") current=entry.changes.order_limit.to|default_if_none:_("not set") %}{{ actor }} changed {{ label }}: {{ target }} from {{ previous }} to {{ current }}{% endblocktranslate %}<br>{{ entry.created_at|date:"Y-m-d H:i" }} UTC</li>
   {% empty %}
-  <li>No limit has been changed yet.</li>
+  <li>{% translate "No limit has been changed yet." %}</li>
   {% endfor %}
 </ul>
 
-<p>If no limit is set at any level, every order goes to approval.</p>
+<p>{% translate "If no limit is set at any level, every order goes to approval." %}</p>
 {% endblock %}

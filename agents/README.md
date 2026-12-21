@@ -1,5 +1,7 @@
 # agents
 
+**English** · [简体中文](README.zh-CN.md)
+
 **Purpose:** The agent registry: a company's admins add, edit and resume AI agents; admins and approvers pause them. It does not run agents; `intake` does (see `intake/README.md`).
 
 **Main parts:**

@@ -1,5 +1,7 @@
 # audit
 
+**English** · [简体中文](README.zh-CN.md)
+
 **Purpose:** The audit log: who did what to which object, and when, per company. Entries can be added but never changed or deleted. It also holds what platform staff change in the Django admin, and every login and logout of a company user (`accounts.services.record_session`). A failed login of a company user is recorded as `login failed` (`accounts.services.record_failed_login`), without an actor and without the password.
 
 **Main parts:**

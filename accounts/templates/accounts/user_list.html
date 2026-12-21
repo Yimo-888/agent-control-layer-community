@@ -1,8 +1,9 @@
 {% extends "base.html" %}
+{% load i18n %}
 {% block content %}
-<h1>Members</h1>
+<h1>{% translate "Members" %}</h1>
 <table>
-  <tr><th>Username</th><th>Role</th><th>Team</th><th>Active</th></tr>
+  <tr><th>{% translate "Username" %}</th><th>{% translate "Role" %}</th><th>{% translate "Team" %}</th><th>{% translate "Active" %}</th></tr>
   {% for member in object_list %}
   <tr>
     <td>{% if view.can_edit %}<a href="{% url 'member-edit' member.pk %}">{{ member.username }}</a>{% else %}{{ member.username }}{% endif %}</td>

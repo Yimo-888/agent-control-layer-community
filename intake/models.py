@@ -4,6 +4,8 @@ from typing import Any
 
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils.translation import gettext
+from django.utils.translation import gettext_lazy as _
 
 from accounts.models import Company, NoBulkUpdate, validate_company_unchanged
 from agents.models import Agent
@@ -16,11 +18,21 @@ class ShopQuerySet(NoBulkUpdate, models.QuerySet["Shop"]):
 class Shop(models.Model):
     """A Shopify shop of one company. Its orders go to one of the company's agents."""
 
-    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="shops")
-    agent = models.ForeignKey(Agent, on_delete=models.PROTECT, related_name="shops")
-    domain = models.CharField(max_length=255, unique=True, help_text="For example x.myshopify.com")
+    company = models.ForeignKey(
+        Company, on_delete=models.PROTECT, related_name="shops", verbose_name=_("company")
+    )
+    agent = models.ForeignKey(
+        Agent, on_delete=models.PROTECT, related_name="shops", verbose_name=_("agent")
+    )
+    domain = models.CharField(
+        _("domain"), max_length=255, unique=True, help_text=_("For example x.myshopify.com")
+    )
 
     objects = ShopQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = _("shop")
+        verbose_name_plural = _("shops")
 
     def __str__(self) -> str:
         return self.domain
@@ -34,7 +46,7 @@ class Shop(models.Model):
         """Reject a move to another company, and an agent that belongs to another company."""
         validate_company_unchanged(self, self.company_id)
         if self.agent.company_id != self.company_id:
-            raise ValidationError({"agent": "The agent must belong to the same company."})
+            raise ValidationError({"agent": gettext("The agent must belong to the same company.")})
 
 
 class Status(models.TextChoices):

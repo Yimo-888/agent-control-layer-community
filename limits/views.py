@@ -5,6 +5,7 @@ from typing import Any
 
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect
+from django.utils.translation import gettext
 from django.views.generic import FormView
 
 from accounts.models import Role
@@ -54,7 +55,7 @@ class AgentLimits(CompanyMixin, FormView[LimitForm]):
 
     def get_form_kwargs(self) -> dict[str, Any]:
         """Offer this agent's levels, and start on the agent's own level and limit."""
-        levels = [(_key(holder), f"{_level(holder)}: {holder}") for holder in self.holders]
+        levels = [(_key(holder), f"{gettext(_level(holder))}: {holder}") for holder in self.holders]
         initial = {"level": _key(self.agent), "order_limit": self.agent.order_limit}
         return super().get_form_kwargs() | {"levels": levels, "initial": initial}
 

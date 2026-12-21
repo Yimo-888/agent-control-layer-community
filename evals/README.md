@@ -1,10 +1,14 @@
 # Comparing task outcomes
 
+**English** · [简体中文](README.zh-CN.md)
+
 The bundled JSON files are synthetic fixtures for testing the comparison tool. They illustrate the report format and do not measure the performance of any model or product.
 
 ```sh
 uv run --locked python -m evals.compare evals/cases.json evals/before.json evals/after.json --per-million 1 4
 ```
+
+Prefix the command with `CONTROL_LANGUAGE=zh-hans` for a Simplified Chinese report. Case IDs and raw outcomes stay unchanged.
 
 For an experiment, define the expected outcome of each case in a JSON object keyed by a unique case ID. Record both versions against the same cases. Use one redacted row per ID containing an outcome label, elapsed milliseconds, input tokens and output tokens. Generate labels using the same grading rule for both runs. Keep private reports outside version control.
 

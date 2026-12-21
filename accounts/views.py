@@ -8,6 +8,7 @@ from django.db.models import QuerySet
 from django.forms import ModelChoiceField, ModelForm
 from django.http import HttpRequest, HttpResponse
 from django.urls import reverse_lazy
+from django.utils.translation import gettext
 from django.views.generic import CreateView, ListView, UpdateView
 from django.views.generic.edit import ModelFormMixin
 
@@ -60,7 +61,9 @@ class EditMixin(CompanyMixin, ModelFormMixin[Any, Any]):
         """Offer only the company's teams."""
         form: ModelForm[Any] = super().get_form(form_class)
         if "team" in form.fields:
-            form.fields["team"] = ModelChoiceField(self.company.teams.all(), required=False)
+            form.fields["team"] = ModelChoiceField(
+                self.company.teams.all(), required=False, label=gettext("Team")
+            )
         return form
 
     def form_valid(self, form: ModelForm[Any]) -> HttpResponse:
@@ -94,7 +97,7 @@ class UniqueNameMixin(EditMixin):
         try:
             return super().form_valid(form)
         except IntegrityError:
-            form.add_error("name", "This name is already used in your company.")
+            form.add_error("name", gettext("This name is already used in your company."))
             return self.form_invalid(form)
 
 

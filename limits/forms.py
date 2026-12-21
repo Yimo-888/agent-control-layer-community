@@ -4,6 +4,7 @@ from decimal import Decimal
 from typing import Any
 
 from django import forms
+from django.utils.translation import gettext_lazy as _
 
 
 class LimitForm(forms.Form):
@@ -13,7 +14,7 @@ class LimitForm(forms.Form):
     """
 
     order_limit = forms.DecimalField(
-        label="Order limit (USD)",
+        label=_("Order limit (USD)"),
         min_value=Decimal("0.01"),
         max_digits=12,
         decimal_places=2,
@@ -23,5 +24,5 @@ class LimitForm(forms.Form):
     def __init__(self, *args: Any, levels: list[tuple[str, str]], **kwargs: Any) -> None:
         """Offer only the given levels, as (value, label) pairs."""
         super().__init__(*args, **kwargs)
-        self.fields["level"] = forms.ChoiceField(choices=levels)
+        self.fields["level"] = forms.ChoiceField(choices=levels, label=_("Level"))
         self.order_fields(["level", "order_limit"])

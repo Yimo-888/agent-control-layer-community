@@ -6,6 +6,8 @@ from django.contrib.auth.models import AbstractUser, UserManager
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models, transaction
+from django.utils.translation import gettext
+from django.utils.translation import gettext_lazy as _
 
 
 class BulkUpdateError(Exception):
@@ -46,7 +48,12 @@ class HasOrderLimit(models.Model):
     """
 
     order_limit = models.DecimalField(
-        max_digits=12, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(0)]
+        _("order limit"),
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
     )
 
     class Meta:
@@ -61,16 +68,20 @@ def validate_company_unchanged(obj: models.Model, company_id: int | None) -> Non
     objects: models.Manager[Any] = type(obj)._default_manager
     stored = objects.filter(pk=obj.pk, company__isnull=False)
     if obj.pk and stored.exclude(company=company_id).exists():
-        raise ValidationError(f"The company of a {obj._meta.verbose_name} cannot be changed.")
+        raise ValidationError(
+            gettext("The company of a %(object)s cannot be changed.")
+            % {"object": gettext(str(obj._meta.verbose_name))}
+        )
 
 
 class Company(HasOrderLimit):
     """A customer organisation. It owns its teams, users and all later data."""
 
-    name = models.CharField(max_length=200, unique=True)
+    name = models.CharField(_("name"), max_length=200, unique=True)
 
     class Meta:
-        verbose_name_plural = "companies"
+        verbose_name = _("company")
+        verbose_name_plural = _("companies")
 
     def __str__(self) -> str:
         return self.name
@@ -79,12 +90,16 @@ class Company(HasOrderLimit):
 class Team(HasOrderLimit):
     """A group of users inside one company."""
 
-    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="teams")
-    name = models.CharField(max_length=200)
+    company = models.ForeignKey(
+        Company, on_delete=models.PROTECT, related_name="teams", verbose_name=_("company")
+    )
+    name = models.CharField(_("name"), max_length=200)
 
     objects = TeamQuerySet.as_manager()
 
     class Meta:
+        verbose_name = _("team")
+        verbose_name_plural = _("teams")
         ordering = ("name",)
         constraints = (
             models.UniqueConstraint(
@@ -108,15 +123,15 @@ class Team(HasOrderLimit):
 def validate_team(team: Team | None, company_id: int | None) -> None:
     """Reject a team that belongs to another company than the object that uses it."""
     if team and team.company_id != company_id:
-        raise ValidationError({"team": "The team must belong to the same company."})
+        raise ValidationError({"team": gettext("The team must belong to the same company.")})
 
 
 class Role(models.TextChoices):
     """What a user may do inside their company."""
 
-    ADMIN = "admin"
-    APPROVER = "approver"
-    VIEWER = "viewer"
+    ADMIN = "admin", _("Admin")
+    APPROVER = "approver", _("Approver")
+    VIEWER = "viewer", _("Viewer")
 
 
 class User(AbstractUser, HasOrderLimit):  # noqa: DJ008 (AbstractUser has __str__)
@@ -126,12 +141,22 @@ class User(AbstractUser, HasOrderLimit):  # noqa: DJ008 (AbstractUser has __str_
     """
 
     company = models.ForeignKey(
-        Company, on_delete=models.PROTECT, null=True, blank=True, related_name="users"
+        Company,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="users",
+        verbose_name=_("company"),
     )
     team = models.ForeignKey(
-        Team, on_delete=models.SET_NULL, null=True, blank=True, related_name="members"
+        Team,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="members",
+        verbose_name=_("team"),
     )
-    role = models.CharField(max_length=8, choices=Role.choices, default=Role.VIEWER)
+    role = models.CharField(_("role"), max_length=8, choices=Role.choices, default=Role.VIEWER)
 
     objects: ClassVar[SaveOnlyUserManager] = SaveOnlyUserManager()
 
@@ -163,5 +188,8 @@ class User(AbstractUser, HasOrderLimit):  # noqa: DJ008 (AbstractUser has __str_
             others = User.objects.filter(company=admin_of, role=Role.ADMIN, is_active=True)
             if not others.exclude(pk=self.pk).exists():
                 raise ValidationError(
-                    "A company needs at least one active admin. Make another member an admin first."
+                    gettext(
+                        "A company needs at least one active admin. "
+                        "Make another member an admin first."
+                    )
                 )

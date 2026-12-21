@@ -1,20 +1,21 @@
 {% extends "base.html" %}
+{% load i18n %}
 {% block content %}
-<h1>Audit log</h1>
+<h1>{% translate "Audit log" %}</h1>
 <table>
-  <tr><th>When (UTC)</th><th>Who</th><th>Action</th><th>What</th><th>Changes</th></tr>
+  <tr><th>{% translate "When (UTC)" %}</th><th>{% translate "Who" %}</th><th>{% translate "Action" %}</th><th>{% translate "What" %}</th><th>{% translate "Changes" %}</th></tr>
   {% for entry in object_list %}
   <tr>
     <td>{{ entry.created_at|date:"Y-m-d H:i:s" }}</td>
-    <td>{{ entry.actor|default:"system" }}{% if entry.actor and not entry.actor.company_id %} (platform staff){% endif %}</td>
-    <td>{{ entry.action }}</td>
+    <td>{{ entry.actor|default:_("system") }}{% if entry.actor and not entry.actor.company_id %} {% translate "(platform staff)" %}{% endif %}</td>
+    <td>{% translate entry.action %}</td>
     <td>{{ entry.target_type }} {{ entry.target_id }}: {{ entry.target_label }}</td>
-    <td>{% for field, change in entry.changes.items %}{{ field }}: {{ change.from }} → {{ change.to }}<br>{% endfor %}</td>
+    <td>{% for field, change in entry.changes.items %}{% translate field %}: {{ change.from }} → {{ change.to }}<br>{% endfor %}</td>
   </tr>
   {% empty %}
-  <tr><td colspan="5">Nothing recorded yet.</td></tr>
+  <tr><td colspan="5">{% translate "Nothing recorded yet." %}</td></tr>
   {% endfor %}
 </table>
-{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">Newer</a>{% endif %}
-{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Older</a>{% endif %}
+{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">{% translate "Newer" %}</a>{% endif %}
+{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">{% translate "Older" %}</a>{% endif %}
 {% endblock %}
