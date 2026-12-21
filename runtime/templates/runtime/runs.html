@@ -1,0 +1,17 @@
+{% extends "runtime/layout.html" %}
+{% block content %}
+<header><h1>Agent runs</h1><a href="?">All runs</a><a href="?waiting=1">Needs review</a></header>
+<form method="get"><label>Find by trace ID<input type="search" name="q" value="{{ request.GET.q }}"></label><button>Find run</button></form>
+{% for run in object_list %}
+<article class="{{ run.status }}">
+<small>{{ run.updated_at|date:"Y-m-d H:i:s T" }}</small>
+<h2><a href="{% url 'runtime-detail' run.pk %}">{{ run.agent }} · {{ run.context.goal }}</a></h2>
+<span><b>{{ run.status }}</b> {{ run.waiting.code }} {{ run.waiting.tool }}</span>
+<span>{{ run.calls }} calls</span><span>{{ run.inputs|add:run.outputs }} tokens</span>
+<span>{% if run.priced %}Est. ${{ run.usd|floatformat:6 }}{% else %}Cost unavailable{% endif %}</span>
+<code>{{ run.trace }}</code>
+</article>
+{% empty %}<section>No runs in this view. <a href="{% url 'agent-list' %}">Manage connections</a></section>{% endfor %}
+{% if page_obj.has_previous %}<a href="{% querystring page=page_obj.previous_page_number %}">Newer</a>{% endif %}
+{% if page_obj.has_next %}<a href="{% querystring page=page_obj.next_page_number %}">Older</a>{% endif %}
+{% endblock %}

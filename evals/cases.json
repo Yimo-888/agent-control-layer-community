@@ -1,0 +1,6 @@
+{
+  "retrieval.item_42": "archive.item_42",
+  "tool.invalid_item_type": "invalid.item",
+  "scope.read_only": "not_allowed",
+  "trace.catalog_access": "http_403"
+}

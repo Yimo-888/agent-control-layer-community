@@ -1,0 +1,41 @@
+{% extends "runtime/layout.html" %}
+{% block content %}
+<header><h1>{{ run.agent }} · {{ run.context.goal }}</h1><a href="">Refresh</a></header>
+<code>{{ run.trace }}</code>
+<section class="{{ run.status }}">
+<span><b>{{ run.status }}</b> · {{ run.checkpoint }}</span><span>{{ run.context.environment }} · {{ run.context.version }}</span>
+<span>{{ run.calls }} calls</span><span>{{ run.inputs }} in / {{ run.outputs }} out</span>
+<span>{% if run.priced %}Est. ${{ run.usd|floatformat:6 }}{% else %}Missing model rate{% endif %}</span>
+<p><small>{{ run.created_at|date:"H:i:s" }} → {{ run.updated_at|date:"H:i:s T" }} · Usage and outcomes reported by connector</small></p>
+</section>
+{% if run.waiting %}
+<section class="waiting"><h2>Needs review · {{ run.waiting.tool }} {{ run.waiting.code }}</h2>
+{% if run.waiting.reference %}<p>Create an internal {{ run.waiting.category }} ticket for {{ run.waiting.reference }}</p>
+{% elif run.waiting.code == "http_403" or run.waiting.code == "http_401" %}
+<p>Ask the source owner to confirm access. Retry only after access is granted, or switch to an authorized source.</p>
+{% elif run.waiting.code == "timeout" or run.waiting.code == "connection" %}
+<p>Check service health and network access from the connector host. Review the attempt count before retrying.</p>
+{% elif run.waiting.code == "http_429" %}
+<p>Check the source quota and wait for the rate limit to clear. Reduce worker concurrency if this repeats.</p>
+{% elif run.waiting.code == "provider_outcome_unknown" %}
+<p>The worker stopped during a model request. Check the provider's usage log first. A retry can incur another charge.</p>
+{% else %}<p>Match the trace and step ID to the connector log. Confirm the fix before retrying. Alternative tools still require permission.</p>{% endif %}
+<form method="post">{% csrf_token %}
+<input type="hidden" name="step" value="{{ run.checkpoint }}">
+<label>Guidance to the connector · omit credentials and private data<input name="note" maxlength="300"></label>
+{% if run.waiting.reference %}<button name="choice" value="approve">Create ticket</button>{% else %}
+<button name="choice" value="retry">Retry after fix</button>
+<button name="choice" value="alternate">Use another source</button>{% endif %}
+<button name="choice" value="stop">Stop task</button>
+</form></section>
+{% endif %}
+{% for key, reply in run.feedback.items %}<p>{{ key }} · {{ reply.choice }} · {{ reply.note }}</p>{% endfor %}
+<h2>Timeline</h2>
+{% for event in events %}
+<article class="{{ event.action }} {% if event.fields.decision != 'allow' %}denied{% endif %}">
+<time>{{ event.at|date:"Y-m-d H:i:s T" }}</time> · <b>{{ event.action }}</b>
+{% if event.actor %} · operator #{{ event.actor }}{% endif %}
+<div>{% for key, value in event.fields.items %}<span><small>{{ key }}</small> <code>{{ value }}</code></span>{% endfor %}</div>
+</article>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,24 @@
+name: CI
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: python3 scripts/init_env.py
+      - run: docker compose up -d --wait
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - run: uv sync --locked
+      - run: uv run --locked --env-file .env ruff format --check .
+      - run: uv run --locked --env-file .env ruff check .
+      - run: uv run --locked --env-file .env mypy .
+      - run: uv run --locked --env-file .env python manage.py makemigrations --check --dry-run
+      - run: uv run --locked --env-file .env python manage.py migrate
+      - run: uv run --locked --env-file .env pytest

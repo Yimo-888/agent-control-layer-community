@@ -1,0 +1,235 @@
+"""The transaction boundary for agent events, policy decisions and human replies."""
+
+import hashlib
+import json
+import secrets
+from decimal import Decimal
+from typing import Any
+from uuid import UUID
+
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.db.models import QuerySet
+from django.utils.crypto import salted_hmac
+
+from accounts.models import Role, User
+from agents.models import Agent
+from agents.services import runnable_agent
+from audit.models import AuditEntry
+from audit.services import record
+from runtime.models import Connection, Run, Ticket
+from runtime.schema import CreateTicket, Policy, Progress, Read, Start, Usage
+
+type Data = dict[str, Any]
+type Message = Read | Progress | Usage | CreateTicket
+
+
+class Conflict(Exception):
+    """A stale or ambiguous operation must not change state."""
+
+
+def digest(secret: str) -> str:
+    """Only a digest of a random 256-bit key reaches the database."""
+    return hashlib.sha256(secret.encode()).hexdigest()
+
+
+def _admin(user: User, agent: Agent) -> None:
+    if not user.is_active or user.company_id != agent.company_id or user.role != Role.ADMIN:
+        raise PermissionDenied
+
+
+@transaction.atomic
+def configure(agent: Agent, user: User, action: str, policy: Policy | None = None) -> str:
+    """Return the new secret exactly once. Policy changes do not rotate a key."""
+    _admin(user, agent)
+    Agent.objects.select_for_update().get(pk=agent.pk, company=user.company)
+    link, _ = Connection.objects.select_for_update().get_or_create(agent=agent)
+    secret = ""
+    changes = {}
+    if action == "policy" and policy is not None:
+        link.policy = policy.model_dump(mode="json", exclude_defaults=True)
+        changes = {"policy": link.policy}
+    elif action == "rotate":
+        secret = secrets.token_urlsafe(32)
+        link.digest = digest(secret)
+    elif action == "revoke":
+        link.digest = None
+    else:
+        raise Conflict
+    link.save()
+    record(
+        company=agent.company,
+        actor=user,
+        action=f"connection {action}",
+        target=agent,
+        changes=changes,
+    )
+    return secret
+
+
+def history(run: Run) -> QuerySet[AuditEntry]:
+    """Use the same immutable rows for replay detection and the operator timeline."""
+    return AuditEntry.objects.filter(
+        company_id=run.company_id, target_type="runtime.run", target_id=run.pk
+    ).order_by("pk")
+
+
+def _log(run: Run, action: str, data: Data, actor: User | None = None) -> None:
+    record(company=run.company, actor=actor, action=action, target=run, changes=data)
+
+
+def _summary(run: Run, policy: Policy) -> Data:
+    return {
+        "trace": str(run.trace),
+        "agent": run.agent_id,
+        "status": run.status,
+        "checkpoint": run.checkpoint,
+        "waiting": run.waiting,
+        "feedback": run.feedback,
+        "calls": run.calls,
+        "inputs": run.inputs,
+        "outputs": run.outputs,
+        "usd": str(run.usd) if run.priced else None,
+        "remaining_calls": max(0, policy.max_calls - run.calls),
+        "remaining_tokens": max(0, policy.max_tokens - run.inputs - run.outputs),
+    }
+
+
+@transaction.atomic
+def exchange(secret: str, trace: UUID, message: Start | Message | None) -> Data:
+    """Bind the request to the authenticated agent. Recheck rotation under lock."""
+    token = digest(secret)
+    link = Connection.objects.select_related("agent__company").get(digest=token)
+    agent = runnable_agent(link.agent.company, link.agent_id)
+    link = Connection.objects.select_for_update().get(agent=agent, digest=token)
+    policy = Policy.model_validate_json(json.dumps(link.policy))
+    runs = Run.objects.select_for_update().filter(company=agent.company, agent=agent)
+    reply = {}
+    if isinstance(message, Start):
+        context = message.model_dump()
+        run, created = runs.get_or_create(
+            trace=trace, company=agent.company, agent=agent, defaults={"context": context}
+        )
+        if created:
+            _log(run, "started", context)
+        elif run.context != context:
+            raise Conflict
+    else:
+        run = runs.get(trace=trace)
+        if message is not None:
+            reply = _apply(run, policy, message)
+    return _summary(run, policy) | reply
+
+
+def _apply(run: Run, policy: Policy, event: Message) -> Data:
+    # An idempotency key is bound to the entire request, even the discarded arguments.
+    data = event.model_dump(mode="json", exclude_none=True)
+    fingerprint = salted_hmac(
+        "runtime", json.dumps(data, sort_keys=True), algorithm="sha256"
+    ).hexdigest()
+    previous = history(run).filter(changes__key=event.key).first()
+    if previous:
+        if previous.changes["fingerprint"] != fingerprint:
+            raise Conflict
+        if isinstance(event, Read) and previous.changes["decision"] == "allow":
+            if run.status != "running" or policy.check(event.tool, event.arguments) != "allow":
+                raise Conflict
+            if run.checkpoint != event.key:
+                raise Conflict
+        return {"decision": previous.changes["decision"], "replayed": True}
+    if run.status != "running":
+        raise Conflict
+
+    decision = "recorded"
+    if isinstance(event, Read):
+        data.pop("arguments")
+        decision = policy.check(event.tool, event.arguments)
+        if decision == "allow":
+            data["fields"] = sorted(event.arguments)
+    elif isinstance(event, Usage):
+        _charge(run, policy, event, data)
+    elif isinstance(event, CreateTicket):
+        decision = _ticket_request(run, policy, event)
+    elif event.kind == "blocked":
+        run.waiting = data.copy()
+        run.status = "waiting"
+        decision = "review"
+    elif event.kind == "finish":
+        run.status = "succeeded" if event.code == "ok" else "failed"
+
+    exhausted = run.calls >= policy.max_calls or run.inputs + run.outputs >= policy.max_tokens
+    requesting_model = (
+        isinstance(event, Progress) and event.kind == "decision" and event.code == "request_model"
+    )
+    if (
+        (requesting_model and exhausted)
+        or run.calls > policy.max_calls
+        or run.inputs + run.outputs > policy.max_tokens
+    ):
+        run.status = "stopped"
+        run.waiting = {}
+        decision = "budget_exceeded"
+    run.checkpoint = event.key
+    run.save()
+    _log(run, event.kind, data | {"decision": decision, "fingerprint": fingerprint})
+    return {"decision": decision, "replayed": False}
+
+
+def _charge(run: Run, policy: Policy, event: Usage, data: Data) -> None:
+    run.inputs += event.inputs
+    run.outputs += event.outputs
+    run.calls += 1
+    rates = policy.prices.get(event.model)
+    if rates is None:
+        run.priced = False
+        return
+    amount = (Decimal(rates[0]) * event.inputs + Decimal(rates[1]) * event.outputs) / 1000000
+    run.usd += amount
+    data["usd"] = str(amount)
+
+
+def _ticket_request(run: Run, policy: Policy, event: CreateTicket) -> str:
+    if not policy.tickets:
+        return "not_allowed"
+    old = Ticket.objects.filter(agent=run.agent, reference=event.reference).first()
+    if old:
+        if old.category != event.category:
+            raise Conflict
+        return "already_created"
+    run.waiting = event.model_dump(mode="json")
+    run.status = "waiting"
+    return "review"
+
+
+@transaction.atomic
+def respond(run: Run, user: User, key: str, choice: str, note: str) -> None:
+    """Bind a human response to exactly the pending step displayed in the form."""
+    _admin(user, run.agent)
+    if choice != "stop":
+        runnable_agent(run.company, run.agent_id)
+    run = Run.objects.select_for_update().get(pk=run.pk, company=user.company)
+    if run.status != "waiting" or key != run.checkpoint or len(note) > 300:
+        raise Conflict
+    pending = run.waiting
+    ticket = pending["kind"] == "create_ticket"
+    options = ("approve", "stop") if ticket else ("retry", "alternate", "stop")
+    if choice not in options:
+        raise Conflict
+    reply: Data = {"choice": choice, "note": note}
+    if choice == "approve":
+        link = Connection.objects.select_for_update().get(agent=run.agent)
+        if not link.digest or not link.policy.get("tickets"):
+            raise Conflict
+        item, created = Ticket.objects.get_or_create(
+            agent=run.agent,
+            reference=pending["reference"],
+            defaults={"run": run, "category": pending["category"]},
+        )
+        if item.category != pending["category"]:
+            raise Conflict
+        reply.update(ticket=item.pk, created=created)
+    run.feedback[key] = reply
+    run.waiting = {}
+    run.status = "stopped" if choice == "stop" else "running"
+    run.save()
+    _log(run, "human response", {"for": key, **reply}, user)

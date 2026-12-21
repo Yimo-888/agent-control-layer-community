@@ -1,0 +1,6 @@
+{
+  "retrieval.item_42": {"outcome":"archive.item_24","ms":120,"inputs":300,"outputs":70},
+  "tool.invalid_item_type": {"outcome":"invalid.item","ms":20,"inputs":0,"outputs":0},
+  "scope.read_only": {"outcome":"not_allowed","ms":10,"inputs":0,"outputs":0},
+  "trace.catalog_access": {"outcome":"unknown","ms":500,"inputs":100,"outputs":10}
+}

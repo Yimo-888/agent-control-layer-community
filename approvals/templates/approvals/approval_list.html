@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Approvals</h1>
+<table>
+  <tr><th>Order</th><th>Agent</th><th>Amount</th><th>Reason</th><th>Waiting since (UTC)</th><th></th></tr>
+  {% for approval in object_list %}
+  <tr>
+    <td>{{ approval.order_ref }}</td>
+    <td>{{ approval.agent.name }}</td>
+    <td>{{ approval.amount|default_if_none:"Unreadable" }} {{ approval.currency }}</td>
+    <td>{{ approval.get_reason_display }}</td>
+    <td>{{ approval.created_at|date:"Y-m-d H:i" }}</td>
+    <td>
+      {% if approval.pk in approvable %}
+      <form method="post" action="{% url 'approval-approve' approval.pk %}">{% csrf_token %}<button>Approve</button></form>
+      {% endif %}
+      <form method="post" action="{% url 'approval-reject' approval.pk %}">{% csrf_token %}<button>Reject</button></form>
+    </td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="6">No order is waiting for approval.</td></tr>
+  {% endfor %}
+</table>
+{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">Earlier</a>{% endif %}
+{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Later</a>{% endif %}
+{% endblock %}

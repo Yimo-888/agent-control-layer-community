@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% block head %}{% endblock %}
+  <title>Agent control layer</title>
+</head>
+<body>
+  {% if user.is_authenticated %}
+  <nav>
+    {% if user.role != "viewer" %}<a href="{% url 'approval-list' %}">Approvals</a>{% endif %}
+    <a href="{% url 'agent-list' %}">Agents</a>
+    {% if view.can_edit %}<a href="{% url 'runtime-runs' %}">Runs</a>{% endif %}
+    <a href="{% url 'team-list' %}">Teams</a>
+    <a href="{% url 'member-list' %}">Members</a>
+    {% if view.can_edit %}<a href="{% url 'audit-list' %}">Audit log</a>{% endif %}
+    <form method="post" action="{% url 'logout' %}">
+      {% csrf_token %}
+      <button>Log out {{ user.username }}</button>
+    </form>
+  </nav>
+  {% endif %}
+  {% block content %}{% endblock %}
+</body>
+</html>

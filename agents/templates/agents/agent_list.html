@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Agents</h1>
+<table>
+  <tr><th>Name</th><th>Team</th><th>Status</th><th></th></tr>
+  {% for agent in object_list %}
+  <tr>
+    <td>{% if view.can_edit %}<a href="{% url 'agent-edit' agent.pk %}">{{ agent.name }}</a>{% else %}{{ agent.name }}{% endif %}</td>
+    <td>{{ agent.team|default:"" }}</td>
+    <td>{{ agent.get_status_display }}</td>
+    <td>
+      {% if agent.status == "active" and view.can_pause %}
+      <form method="post" action="{% url 'agent-pause' agent.pk %}">{% csrf_token %}<button>Pause</button></form>
+      {% elif agent.status == "paused" and view.can_edit %}
+      <form method="post" action="{% url 'agent-resume' agent.pk %}">{% csrf_token %}<button>Resume</button></form>
+      {% endif %}
+      {% if view.can_edit %}<a href="{% url 'agent-limits' agent.pk %}">Limits</a>{% endif %}
+      {% if view.can_edit %}<a href="{% url 'runtime-settings' agent.pk %}">Connection</a>{% endif %}
+    </td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="4">No agents yet.</td></tr>
+  {% endfor %}
+</table>
+{% if view.can_edit %}<a href="{% url 'agent-add' %}">Add agent</a>{% endif %}
+{% endblock %}
