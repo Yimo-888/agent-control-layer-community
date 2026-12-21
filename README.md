@@ -6,12 +6,6 @@
 
 A self-hosted control plane for agents you already run. Register multiple agents per company, give each a tool policy and a revocable key, and inspect their reported decisions, tool calls and estimated costs in a shared dashboard. No model provider is required for the demo.
 
-## Language
-
-The web app opens in English. Select **简体中文** on the login page or in the dashboard to switch to Simplified Chinese. Select **English** to switch back. The browser remembers your choice for one year. Event keys, tool identifiers, API values and user content keep their original spelling.
-
-The demo and evaluation commands print English by default. Prefix either command with `CONTROL_LANGUAGE=zh-hans` for Chinese prompts and results. The browser has its own language setting.
-
 ## Run a blocked task locally
 
 Install [uv](https://docs.astral.sh/uv/) and Docker with Compose. From a POSIX shell run
