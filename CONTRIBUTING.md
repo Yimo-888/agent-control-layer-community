@@ -1,6 +1,8 @@
+<a name="english"></a>
+
 # Contributing
 
-**English** · [简体中文](CONTRIBUTING.zh-CN.md)
+**English** · [简体中文](#zh-cn)
 
 Small, focused pull requests are welcome. For a bug, describe the observed behavior, expected behavior and a minimal synthetic example. Report suspected security issues [privately](SECURITY.md).
 
@@ -32,7 +34,7 @@ Use `uv run --locked --env-file .env pytest --no-cov tests/test_connector.py` fo
 
 ## Localization
 
-Keep English as the source language. Pair each Markdown guide with a Simplified Chinese version and link them in both directions. Use Django translation tags for UI strings and keep protocol values stable.
+Keep English as the source language. Keep English and Simplified Chinese in the same Markdown file, with English first. Use Django translation tags for UI strings and keep protocol values stable.
 
 Update [the Chinese catalog](locale/zh_Hans/LC_MESSAGES/django.po), preserving placeholders. Keep one message and one translation per entry without wrapping. Compile with GNU gettext and commit both the source and compiled catalogs. End users can run the app without installing gettext.
 
@@ -40,3 +42,27 @@ Update [the Chinese catalog](locale/zh_Hans/LC_MESSAGES/django.po), preserving p
 msgfmt --check-format -o locale/zh_Hans/LC_MESSAGES/django.mo locale/zh_Hans/LC_MESSAGES/django.po
 uv run --locked --env-file .env pytest --no-cov tests/test_language.py
 ```
+
+---
+
+<a name="zh-cn"></a>
+
+## 参与贡献
+
+[English](#english) · **简体中文**
+
+欢迎提交聚焦单一问题的改动。报告缺陷时，请说明实际行为、预期行为，并提供模拟数据的最小复现。安全问题请[私密报告](SECURITY.md#zh-cn)。
+
+### 本地检查
+
+准备 uv 和带 Compose 的 Docker，使用独立的 PostgreSQL 和 Redis。测试会清空配置的缓存。在仓库根目录执行[本地检查命令](#local-checks)。
+
+只检查连接器可执行 `uv run --locked --env-file .env pytest --no-cov tests/test_connector.py`。完整测试会检查覆盖率。
+
+### 提交前检查
+
+- 将策略决策放在服务层，在 schema 中声明参数类型。模型发生变化时附上相应迁移。
+- 按调用者所在公司限制访问。覆盖拒绝、失败和重复请求。状态变更与审计写入应处于同一事务。
+- 英文是默认语言。请在同一个 Markdown 文件中维护英文和中文内容，英文在前。修改界面文案后请更新[翻译目录](locale/zh_Hans/LC_MESSAGES/django.po)，保留格式占位符。使用 GNU gettext 执行 `msgfmt --check-format -o locale/zh_Hans/LC_MESSAGES/django.mo locale/zh_Hans/LC_MESSAGES/django.po`，同时提交两个文件。
+- 测试只使用模拟数据。请检查完整暂存差异，避免提交私有模块、凭据、客户数据和真实日志。
+- 请确保提交内容可按项目的 [Apache 2.0 许可证](LICENSE) 发布。
