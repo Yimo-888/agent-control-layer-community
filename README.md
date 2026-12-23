@@ -1,5 +1,8 @@
 # Agent Control Layer · Community Edition
 
+[![CI on main](https://github.com/Yimo-888/agent-control-layer-community/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Yimo-888/agent-control-layer-community/actions/workflows/ci.yml?query=branch%3Amain)
+[![Apache-2.0 license](https://img.shields.io/github/license/Yimo-888/agent-control-layer-community)](LICENSE)
+
 **English** · [简体中文](https://github.com/Yimo-888/agent-control-layer-community/blob/zh-cn/README.md) · [Connect an agent](runtime/README.md) · [Contributing](CONTRIBUTING.md)
 
 When an AI agent can't access a product catalog, should it try again, use another source, or stop? Agent Control Layer shows your team where the task stopped, lets a person choose the next step, and records what the agent reports.
@@ -48,6 +51,8 @@ The demo binds to loopback on ports 8000, 15432 and 16379. Use a clean checkout 
 | Try the optional read-only Shopify order flow | [Intake](intake/README.md) · [Limits](limits/README.md) · [Approvals](approvals/README.md) |
 
 ## Design decisions
+
+Local test run on 2026-12-23 · **611 tests passed** · **95.13% coverage** · [Run the checks](CONTRIBUTING.md#local-checks)
 
 | Problem | Decision | Trade-off |
 | --- | --- | --- |
