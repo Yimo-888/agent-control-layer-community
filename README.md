@@ -47,6 +47,15 @@ The demo binds to loopback on ports 8000, 15432 and 16379. Use a clean checkout 
 | Manage company access, teams and roles | [Accounts](accounts/README.md) |
 | Try the optional read-only Shopify order flow | [Intake](intake/README.md) · [Limits](limits/README.md) · [Approvals](approvals/README.md) |
 
+## Design decisions
+
+| Problem | Decision | Trade-off |
+| --- | --- | --- |
+| A retry could count usage twice | [Check the event key and request fingerprint](runtime/services.py#L124-L150) before counting. | Retries must keep the same key and data. [Test](tests/test_runtime.py#L104-L114) |
+| Two people approve the same step | [Lock the task and recheck the pending step](runtime/services.py#L204-L235). | The second reviewer must reload. [Test](tests/test_runtime.py#L190-L212) |
+| One company could see another's data | [Filter queries by the signed-in user's company](accounts/views.py#L21-L43). | Each new view needs the same check. [Test](tests/accounts/test_isolation.py#L20-L34) |
+| Someone could change the audit trail | [Block updates and deletes in PostgreSQL](audit/migrations/0002_append_only_trigger.py#L3-L13). | Corrections need a new entry. [Test](tests/test_database_role.py#L72-L80) |
+
 ## Connect your own agent
 
 ```mermaid
