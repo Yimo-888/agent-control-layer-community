@@ -79,7 +79,7 @@ flowchart LR
 
 ## 开源核心（Open core）
 
-社区版采用 [Apache 2.0](https://github.com/Yimo-888/agent-control-layer-community/blob/main/LICENSE)。现有的多 Agent 管理、基础角色、策略、人工介入、审计、用量追踪、SDK 和回归对比工具都在本仓库内。企业身份集成、合规报告和托管服务仍处于规划阶段。
+社区版免费，采用 [Apache-2.0](https://github.com/Yimo-888/agent-control-layer-community/blob/main/LICENSE) 许可证，可独立部署并完整使用。所有现有功能都不依赖许可证服务器。[未来可能的商业方向](docs/editions.md)包括单点登录、合规报告和托管部署，尚无发布日期。想试用或探讨合作，欢迎在 [GitHub Issues](https://github.com/Yimo-888/agent-control-layer-community/issues) 新建议题或参与讨论。
 
 ## 文档
 
