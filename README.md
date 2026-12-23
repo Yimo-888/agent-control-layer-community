@@ -1,14 +1,19 @@
 # Agent Control Layer · Community Edition
 
-**English** · [简体中文](https://github.com/Yimo-888/agent-control-layer-community/blob/zh-cn/README.md) · [Connect an agent](runtime/README.md) · [Operations](docs/operations.md) · [Contributing](CONTRIBUTING.md) · [Apache 2.0](LICENSE)
+**English** · [简体中文](https://github.com/Yimo-888/agent-control-layer-community/blob/zh-cn/README.md) · [Connect an agent](runtime/README.md) · [Contributing](CONTRIBUTING.md)
 
-**See where a task stopped, decide what the agent may do next, and verify how it finished.**
+When an AI agent can't access a product catalog, should it try again, use another source, or stop? Agent Control Layer shows your team where the task stopped, lets a person choose the next step, and records what the agent reports.
 
-A self-hosted control plane for agents you already run. Register multiple agents per company, give each a tool policy and a revocable key, and inspect their reported decisions, tool calls and estimated costs in a shared dashboard. No model provider is required for the demo.
+**Early release** · The demo uses simulated data and runs without an AI provider account.
+
+## Who it's for
+
+- **A good fit** for teams that run their own agents and need to review blocked tasks, limit tool access, or track reported costs.
+- **A poor fit** if you need a sandbox or can't route tool calls through a service you control.
 
 ## Run a blocked task locally
 
-Install [uv](https://docs.astral.sh/uv/) and Docker with Compose. From a POSIX shell run
+Install [uv](https://docs.astral.sh/uv/) and Docker with Compose. In a POSIX shell, run
 
 ```sh
 git clone https://github.com/Yimo-888/agent-control-layer-community.git
@@ -16,13 +21,21 @@ cd agent-control-layer-community
 sh scripts/demo.sh
 ```
 
-1. Open [the runs dashboard](http://127.0.0.1:8000/runs/) with the random username and password printed in the terminal.
-2. Click **Catalog agent**. A simulated catalog lookup returned HTTP 403. The run is waiting at `issue`.
-3. Choose **Use another source**. Give the agent a few seconds, then refresh. The timeline shows your decision, a new authorization for `archive` and a successful result.
+1. Open [Runs](http://127.0.0.1:8000/runs/) and sign in with the demo credentials printed in the terminal.
+2. Open **Catalog agent**. The simulated catalog returned HTTP 403. The task is waiting for you.
+3. Choose **Use another source**. Refresh after a few seconds. Look for the new permission to read `archive` and the successful result.
 
-The example reports one simulated call with 200 input tokens, 50 output tokens and an illustrative cost of **$0.000400**. Try **Stop task** on a fresh demo to see where the timeline ends.
+The demo binds to loopback on ports 8000, 15432 and 16379. Use a clean checkout without production settings. Each run creates a new demo company in a persistent PostgreSQL volume. Press Ctrl+C, then run `docker compose down` to stop the services. Keep the generated `.env` with its volume.
 
-The script binds to loopback on ports 8000, 15432 and 16379. It creates a new demo company each time in a persistent local PostgreSQL volume. Use a clean checkout with no production environment variables. Press Ctrl+C to stop the web process, then run `docker compose down` to stop the local services. Keep the generated `.env` with its volume.
+## What Community Edition includes
+
+| What you can do | Where to look |
+| --- | --- |
+| Register agents, manage keys and set rules for each tool | [Agents](agents/README.md) · [Tool policy](runtime/README.md#policy) |
+| Review blocked tasks, resume a run or approve an internal ticket | [Runtime](runtime/README.md) · [Example agent](examples/agent.py) |
+| Inspect the timeline, estimated costs and results across test cases | [Audit](audit/README.md) · [Evaluations](evals/README.md) |
+| Manage company access, teams and roles | [Accounts](accounts/README.md) |
+| Try the optional read-only Shopify order flow | [Intake](intake/README.md) · [Limits](limits/README.md) · [Approvals](approvals/README.md) |
 
 ## Connect your own agent
 
@@ -39,39 +52,11 @@ flowchart LR
     D -->|Resume by trace ID| P
 ```
 
-As a company admin, register an agent in **Agents**, set its policy under **Connection**, issue a key and resume the agent. For a fresh installation, [create your first company](docs/operations.md). The [protocol guide](runtime/README.md) includes a policy that permits this example.
+[Create a company](docs/operations.md), register an agent and set its tool policy. Start with the [Python example](runtime/README.md#python-example) or use any HTTP client with the [API guide](runtime/README.md#wire-protocol).
 
-```python
-import os
-from uuid import UUID
+## Deployment boundary
 
-from sdk.client import Control
-
-# Persist TRACE_ID once per task in your own job store.
-control = Control(
-    os.environ["CONTROL_URL"], os.environ["CONTROL_TOKEN"], UUID(os.environ["TRACE_ID"])
-)
-state = control.start("catalog_lookup", "v1", "dev")
-if state["status"] == "running" and not state["checkpoint"]:
-    if control.authorize("read_1", "catalog", {"item": 42}):
-        print("Authorized to read catalog item 42")
-```
-
-The [Python client](sdk/client.py) uses the standard library. Any HTTP client can implement the protocol. See [the restartable agent](examples/agent.py) and its [two-process test](tests/test_connector.py).
-
-## What the community edition includes
-
-| Area | What you can verify |
-| --- | --- |
-| Access | Company-scoped views, teams, roles, pause, key rotation and revocation |
-| Tool policy | Allowed reads, strict argument types, bounds, extra fields and period checks |
-| Recovery | Durable event keys, replay checks, operator feedback and a checkpoint cursor |
-| Writes | Human-approved internal incident tickets with unique business references |
-| Audit | Append-only event history, decision codes, attempts and reported model usage |
-| Evaluation | [Compare outcome labels, latency and cost](evals/README.md) across matched cases |
-| Optional order example | [Read-only Shopify intake](intake/README.md), order limits and approval inbox |
-
-**Deployment boundary.** The platform sees events sent by a connector. It cannot observe unreported actions, revoke an in-flight request or sandbox an agent. Enforce access at the tool dispatcher, keep write credentials away from the model, and persist private agent state on the agent host. Model usage is self-reported. Human feedback guides the current run and does not retrain a model.
+The platform sees events sent by a connector. It cannot observe unreported actions, revoke an in-flight request or sandbox an agent. Enforce access at the tool dispatcher, keep write credentials away from the model, and persist private agent state on the agent host. Model usage is self-reported. Human feedback guides the current run and does not retrain a model.
 
 ## Open core
 
@@ -79,11 +64,8 @@ This repository contains the self-hosted community edition under [Apache-2.0](LI
 
 ## Documentation
 
-Start with the [code review guide](docs/review.md) or the [operations guide](docs/operations.md).
+[Code review guide](docs/review.md) · [Operations](docs/operations.md) · [Configuration](config/README.md) · [Security reporting](SECURITY.md)
 
-| Guide | Topics |
-| --- | --- |
-| [Configuration](config/README.md) · [Accounts](accounts/README.md) | Settings, roles, company access and sign-in |
-| [Agents](agents/README.md) · [Runtime](runtime/README.md) | Registration, tool policies, feedback and recovery |
-| [Limits](limits/README.md) · [Approvals](approvals/README.md) · [Order intake](intake/README.md) | Order policies and review |
-| [Audit](audit/README.md) · [Evaluations](evals/README.md) | Trace history and regression reports |
+## Author
+
+[Yimiao Yu](https://github.com/Yimo-888)

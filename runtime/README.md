@@ -22,6 +22,28 @@ This example uses illustrative prices in USD per million input and output tokens
 
 The read policy supports a flat object of string, integer and boolean fields. All fields are required unless marked `"required":false`. Strings accept `enum` and `maxLength`, integers accept `minimum` and `maximum`. Additional arguments are rejected.
 
+## Python example
+
+Use the policy above. Set `CONTROL_URL` to the service origin and `CONTROL_TOKEN` to the agent key on the trusted host. Generate a UUID for each new task and save it as `TRACE_ID` before the first request. Reuse it when resuming the task.
+
+```python
+import os
+from uuid import UUID
+
+from sdk.client import Control
+
+# Persist TRACE_ID once per task in your own job store.
+control = Control(
+    os.environ["CONTROL_URL"], os.environ["CONTROL_TOKEN"], UUID(os.environ["TRACE_ID"])
+)
+state = control.start("catalog_lookup", "v1", "dev")
+if state["status"] == "running" and not state["checkpoint"]:
+    if control.authorize("read_1", "catalog", {"item": 42}):
+        print("Authorized to read catalog item 42")
+```
+
+This example checks permission before the first read. The [restartable agent](../examples/agent.py) shows how to report a blocked step, retrieve feedback and request a fresh authorization.
+
 ## Wire protocol
 
 Send `Authorization: Bearer <agent key>` and `Content-Type: application/json` to `/api/v1/runs/<uuid>/`. Generate and persist a random UUID per logical task. Each body is at most 32 KiB. Labels contain 1–80 ASCII letters, digits, underscores, periods or hyphens. Use non-sensitive labels, never paste a prompt, token or error body into a label.
