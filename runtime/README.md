@@ -22,6 +22,28 @@
 
 工具参数为扁平对象，支持字符串、整数和布尔值。默认必填，设置 `"required":false` 可改为可选。字符串支持 `enum` 和 `maxLength`，整数支持 `minimum` 和 `maximum`，多余字段会被拒绝。
 
+## Python 示例
+
+使用上面的策略，在可信主机上将 `CONTROL_URL` 设为服务地址，将 `CONTROL_TOKEN` 设为智能体密钥。首次请求前，为每个新任务生成一个 UUID 并保存为 `TRACE_ID`，恢复任务时复用。
+
+```python
+import os
+from uuid import UUID
+
+from sdk.client import Control
+
+# 在宿主的任务存储中为每个任务保存一个固定的 TRACE_ID。
+control = Control(
+    os.environ["CONTROL_URL"], os.environ["CONTROL_TOKEN"], UUID(os.environ["TRACE_ID"])
+)
+state = control.start("catalog_lookup", "v1", "dev")
+if state["status"] == "running" and not state["checkpoint"]:
+    if control.authorize("read_1", "catalog", {"item": 42}):
+        print("已获准读取目录中的第 42 项")
+```
+
+这个示例只检查首次读取的权限。[可恢复的智能体示例](https://github.com/Yimo-888/agent-control-layer-community/blob/main/examples/agent.py)演示如何上报受阻步骤、获取人工决定并重新申请授权。
+
 ## HTTP 接口
 
 为每个逻辑任务生成并持久化一个随机 UUID。向 `/api/v1/runs/<uuid>/` 发送 `Authorization: Bearer <agent key>` 及 `Content-Type: application/json`。单个请求体上限 32 KiB。标签长度 1 至 80，只使用 ASCII 字母、数字、下划线、句点和连字符。不要把提示词、密钥或错误正文放入标签。
