@@ -11,6 +11,16 @@ When an AI agent can't access a product catalog, should it try again, use anothe
 - **A good fit** for teams that run their own agents and need to review blocked tasks, limit tool access, or track reported costs.
 - **A poor fit** if you need a sandbox or can't route tool calls through a service you control.
 
+## A blocked task, step by step
+
+**1. Waiting for a decision.** The catalog denied access. A reviewer can retry after a fix, switch sources, or stop the task.
+
+![Catalog agent waiting for review after HTTP 403, with Retry after fix, Use another source and Stop task buttons](docs/images/task-blocked.png)
+
+**2. Task completed.** The reviewer chose another source. The agent got permission to read the archive and found the item.
+
+![Timeline of the same task showing the reviewer's choice, permission to read the archive, a successful result and completion](docs/images/task-completed.png)
+
 ## Run a blocked task locally
 
 Install [uv](https://docs.astral.sh/uv/) and Docker with Compose. In a POSIX shell, run
