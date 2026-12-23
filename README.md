@@ -47,6 +47,15 @@ CONTROL_LANGUAGE=zh-hans sh scripts/demo.sh
 | 管理公司权限、团队和角色 | [账号](accounts/README.md) |
 | 体验可选的 Shopify 只读订单流程 | [订单接入](intake/README.md) · [限额](limits/README.md) · [审批](approvals/README.md) |
 
+## 设计取舍
+
+| 问题 | 做法 | 代价 |
+| --- | --- | --- |
+| 重试可能重复统计用量 | [先核对事件键和请求指纹](https://github.com/Yimo-888/agent-control-layer-community/blob/main/runtime/services.py#L124-L150)，再统计用量。 | 重试必须复用原来的键和内容。[测试](https://github.com/Yimo-888/agent-control-layer-community/blob/main/tests/test_runtime.py#L104-L114) |
+| 两个人同时审批同一步骤 | [锁定任务，重新核对待审批步骤](https://github.com/Yimo-888/agent-control-layer-community/blob/main/runtime/services.py#L204-L235)。 | 后提交的人需要刷新页面。[测试](https://github.com/Yimo-888/agent-control-layer-community/blob/main/tests/test_runtime.py#L190-L212) |
+| 一家公司可能看到另一家的数据 | [按登录用户所属公司过滤查询](https://github.com/Yimo-888/agent-control-layer-community/blob/main/accounts/views.py#L21-L43)。 | 新增视图也要执行这项检查。[测试](https://github.com/Yimo-888/agent-control-layer-community/blob/main/tests/accounts/test_isolation.py#L20-L34) |
+| 审计历史可能被改写 | [由 PostgreSQL 阻止修改和删除](https://github.com/Yimo-888/agent-control-layer-community/blob/main/audit/migrations/0002_append_only_trigger.py#L3-L13)。 | 更正时必须追加新记录。[测试](https://github.com/Yimo-888/agent-control-layer-community/blob/main/tests/test_database_role.py#L72-L80) |
+
 ## 接入自己的智能体
 
 ```mermaid
