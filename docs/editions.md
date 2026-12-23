@@ -1,17 +1,17 @@
-# Community and enterprise scope
+# Community Edition and possible commercial features
 
 **English** · [简体中文](https://github.com/Yimo-888/agent-control-layer-community/blob/zh-cn/docs/editions.md)
 
-All project code, documentation, tests and examples in this repository are released under [Apache-2.0](../LICENSE). External dependencies and services retain their own terms. You can run the community edition independently. No subscription or proprietary runtime is required.
+Community Edition is free to run on your own servers. All features in this repository work without a subscription or a license server.
 
-| Available here | Potential separate commercial work |
+| Community Edition · Available now | Possible commercial features · Not yet available |
 | --- | --- |
-| Company separation, teams, basic roles and access checks | SSO, SCIM provisioning and advanced organization policies |
-| Agent registry, key management, tool rules, review and recovery | Custom integrations for private infrastructure |
-| Run timeline, append-only audit, estimated costs and evaluation tools | Compliance reporting packages and managed retention |
-| Local deployment, SDK, examples and tests | Managed hosting, fleet operations and support contracts |
+| Company data separation, teams and roles | Single sign-on and automatic account provisioning |
+| Agent registration, keys, tool rules and human review | Custom connections to private infrastructure |
+| Task timelines, audit logs, estimated costs and evaluations | Compliance reports and managed data retention |
+| Self-hosting, Python SDK, examples and tests | Managed hosting and operations across multiple deployments |
 
-The right column is a roadmap. These features have no release date or purchase requirement. They add no restrictions to this repository's license.
+The right column lists possible directions. No release dates are set. The code, documentation, tests and examples here use [Apache-2.0](../LICENSE). External dependencies and services keep their own terms.
 
 ## Maintaining the boundary
 

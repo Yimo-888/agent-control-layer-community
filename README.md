@@ -79,7 +79,7 @@ The platform sees events sent by a connector. It cannot observe unreported actio
 
 ## Open core
 
-This repository contains the self-hosted community edition under [Apache-2.0](LICENSE). All features above run without a license server. The [edition policy](docs/editions.md) explains the planned commercial scope. See [security reporting](SECURITY.md) before sharing logs.
+Community Edition is free to use and runs on its own under [Apache-2.0](LICENSE). All included features work without a license server. [Possible commercial features](docs/editions.md) include single sign-on, compliance reports and managed hosting, with no release dates set. To try it with your team or explore a collaboration, [open an issue or start a discussion in GitHub Issues](https://github.com/Yimo-888/agent-control-layer-community/issues).
 
 ## Documentation
 
