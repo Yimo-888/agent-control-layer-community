@@ -1,5 +1,8 @@
 # Agent Control Layer 社区版
 
+[![main 分支 CI](https://github.com/Yimo-888/agent-control-layer-community/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Yimo-888/agent-control-layer-community/actions/workflows/ci.yml?query=branch%3Amain)
+[![Apache-2.0 许可证](https://img.shields.io/github/license/Yimo-888/agent-control-layer-community)](https://github.com/Yimo-888/agent-control-layer-community/blob/main/LICENSE)
+
 [English](https://github.com/Yimo-888/agent-control-layer-community/blob/main/README.md) · **简体中文** · [接入智能体](runtime/README.md) · [参与贡献](CONTRIBUTING.md)
 
 AI 智能体查不到商品目录时，该重试、换个数据源，还是停止任务？Agent Control Layer 让团队看清任务卡在哪一步，由人决定下一步，并记录智能体上报的操作。
@@ -48,6 +51,8 @@ CONTROL_LANGUAGE=zh-hans sh scripts/demo.sh
 | 体验可选的 Shopify 只读订单流程 | [订单接入](intake/README.md) · [限额](limits/README.md) · [审批](approvals/README.md) |
 
 ## 设计取舍
+
+2026-12-23 本地测试 · **611 项通过** · **覆盖率 95.13%** · [复现步骤](CONTRIBUTING.md#本地检查)
 
 | 问题 | 做法 | 代价 |
 | --- | --- | --- |
