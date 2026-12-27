@@ -13,7 +13,7 @@ from django.test import Client
 from accounts.models import User
 from agents.models import Agent, Status
 from audit.models import AuditEntry
-from runtime.models import Connection, ModelPrice, Run, UsageEvent
+from runtime.models import Connection, ModelAlias, ModelPrice, Run, UsageEvent
 from runtime.pricing import conflicts
 from runtime.schema import Usage
 from runtime.services import configure, exchange
@@ -119,9 +119,16 @@ def test_migrate_conflicting_rates_and_resolve(
     assert AuditEntry.objects.filter(action="legacy price resolved", actor=admin).count() == 1
     assert charge(second, admin, "missing").usd is None
 
+    # Compare the columns available on both sides of the 0003 reversal.
+    phase_one = (
+        MigrationExecutor(connection)
+        .loader.project_state([("runtime", "0003_migrate_policy_prices")])
+        .apps.get_model("runtime", "ModelPrice")
+    )
+
     def snapshot() -> tuple[list[Mapping[str, object]], ...]:
         return (
-            list(ModelPrice.objects.order_by("pk").values()),
+            list(phase_one.objects.order_by("pk").values()),
             list(UsageEvent.objects.order_by("pk").values()),
             list(Run.objects.order_by("pk").values()),
         )
@@ -137,3 +144,69 @@ def test_migrate_conflicting_rates_and_resolve(
         call_command("migrate", "runtime", verbosity=0)
     assert snapshot() == charged
     assert not conflicts(company).exists() and charge(second, admin).usd == first.usd
+
+
+@pytest.mark.django_db(transaction=True)
+def test_phase_one_costs_and_generic_write_survive_upgrade_and_downgrade(
+    agent: Agent,
+    admin: User,
+) -> None:
+    before = [("runtime", "0003_migrate_policy_prices")]
+    old = MigrationExecutor(connection).loader.project_state(before).apps
+    prices = old.get_model("runtime", "ModelPrice").objects
+    run = Run.objects.create(company=agent.company, agent=agent, trace=uuid4(), context={})
+    price = prices.create(
+        provider="test",
+        model="mock",
+        source="import",
+        input_price=1,
+        output_price=3,
+        cache_write_price=7,
+    )
+    exchange(
+        configure(agent, admin, "rotate"),
+        run.trace,
+        Usage.model_validate(USAGE | {"provider": "test"}),
+    )
+    assert UsageEvent.objects.get().usd == Decimal("0.0005")
+
+    def snapshot() -> tuple[list[Mapping[str, object]], ...]:
+        return (
+            list(prices.order_by("pk").values()),
+            list(UsageEvent.objects.order_by("pk").values()),
+            list(AuditEntry.objects.order_by("pk").values()),
+            list(Run.objects.order_by("pk").values()),
+        )
+
+    saved = snapshot()
+    try:
+        call_command("migrate", "runtime", "0003", verbosity=0)
+        assert snapshot() == saved
+    finally:
+        call_command("migrate", "runtime", verbosity=0)
+    assert snapshot() == saved
+    upgraded = ModelPrice.objects.get(pk=price.pk)
+    assert upgraded.cache_write_price == 7
+    assert upgraded.cache_write_prices == upgraded.long_cache_write_prices == {}
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("dimension", ["5m", "30m", "1h", "12h", "tier", "long_write", "alias"])
+def test_new_data_blocks_rollback_even_for_zero_prices(dimension: str) -> None:
+    price = ModelPrice(provider="openai", model="target", source="import", input_price=1)
+    if dimension == "tier":
+        price.context_threshold = 272_000
+        price.long_input_price = Decimal(0)
+    elif dimension == "long_write":
+        price.context_threshold = 272_000
+        price.long_cache_write_prices = {"12h": "0"}
+    elif dimension != "alias":
+        price.cache_write_prices = {dimension: "0"}
+    price.save()
+    if dimension == "alias":
+        ModelAlias.objects.create(provider="openai", alias="name", target="target")
+    with pytest.raises(DatabaseError, match="Cannot reverse runtime 0004"):
+        call_command("migrate", "runtime", "0003", verbosity=0)
+    price.refresh_from_db()
+    assert ModelAlias.objects.count() == int(dimension == "alias")
+    assert price.needs_usage_details == (dimension != "alias")

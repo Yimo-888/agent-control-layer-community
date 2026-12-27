@@ -10,7 +10,7 @@ from django.utils import timezone
 from accounts.models import Company, User
 from accounts.services import company_for
 from audit.services import record
-from runtime.models import ModelPrice, Run
+from runtime.models import PRICE_RATES, ModelAlias, ModelPrice, Run
 
 LEGACY = "@legacy"
 
@@ -23,20 +23,30 @@ def active_prices(at: datetime) -> QuerySet[ModelPrice]:
 
 
 def price_for(run: Run, provider: str, model: str, at: datetime) -> ModelPrice | None:
-    """Match exactly. A company override replaces the whole shared rate card."""
-    prices = active_prices(at).filter(model=model)
+    """Prefer exact names across both scopes, then try one dated alias."""
+    prices = active_prices(at)
     if not provider:
         return prices.filter(
+            model=model,
             company_id=run.company_id,
             source=ModelPrice.Source.LEGACY,
             provider__in=[LEGACY, f"{LEGACY}/{run.agent_id}"],
         ).first()
-    return (
+    candidates = (
         prices.filter(Q(company_id=run.company_id) | Q(company__isnull=True), provider=provider)
         .exclude(source=ModelPrice.Source.LEGACY)
         .order_by("company_id")  # PostgreSQL sorts NULL last.
-        .first()
     )
+    exact = candidates.filter(model=model).first()
+    if exact:
+        return exact
+    target = ModelAlias.objects.filter(
+        Q(effective_to__isnull=True) | Q(effective_to__gt=at),
+        provider=provider,
+        alias=model,
+        effective_from__lte=at,
+    ).values("target")[:1]
+    return candidates.filter(model=target).first()
 
 
 def conflicts(company: Company) -> QuerySet[ModelPrice]:
@@ -53,10 +63,8 @@ def _require_admin(company: Company, actor: User) -> None:
 
 def _record(company: Company, price: ModelPrice, actor: User, action: str) -> None:
     fields = (
-        "input_price",
-        "output_price",
-        "cache_read_price",
-        "cache_write_price",
+        *PRICE_RATES,
+        "context_threshold",
         "effective_from",
         "effective_to",
     )

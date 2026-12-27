@@ -20,7 +20,16 @@
 <h2>{% translate "Add or override a price" %}</h2>
 <p>{% translate "Leave a rate blank if unknown. An empty start means now. An empty end means no expiry. A new version ends the previous company rate at its start." %}</p>
 <form method="post">{% csrf_token %}
-{{ form.as_p }}
+{{ form.non_field_errors }}
+{% for field in form %}
+{% if field.name == "long_input_price" %}
+<details{% if form.is_bound %} open{% endif %}>
+<summary>{% translate "Long context rates" %}</summary>
+<p>{% translate "Above 272,000 input tokens for OpenAI or 100,000 for Anthropic. Include cached input. Enter these rates only for tiered models." %}</p>
+{% endif %}
+{% if field.name == "effective_from" %}</details>{% endif %}
+{{ field.errors }}<p>{{ field.label_tag }} {{ field }}</p>
+{% endfor %}
 <button>{% translate "Save price" %}</button>
 </form>
 </section>
@@ -45,7 +54,24 @@
 <span>{% translate "Input" %} {{ price.input_price|default_if_none:"—" }}</span>
 <span>{% translate "Output" %} {{ price.output_price|default_if_none:"—" }}</span>
 <span>{% translate "Cache read" %} {{ price.cache_read_price|default_if_none:"—" }}</span>
-<span>{% translate "Cache write" %} {{ price.cache_write_price|default_if_none:"—" }}</span>
+{% if price.cache_write_price != None %}
+<span>{% translate "Cache write (duration unspecified)" %} {{ price.cache_write_price }}</span>
+{% endif %}
+{% if price.needs_usage_details %}
+{% for ttl, rate in price.cache_write_prices.items %}
+<span>{% translate "Cache write" %} · {{ ttl }} {{ rate }}</span>
+{% endfor %}
+{% if price.context_threshold %}
+<h3>{% translate "Long context rates" %} · &gt; {{ price.context_threshold }}</h3>
+<span>{% translate "Input" %} {{ price.long_input_price|default_if_none:"—" }}</span>
+<span>{% translate "Output" %} {{ price.long_output_price|default_if_none:"—" }}</span>
+<span>{% translate "Cache read" %} {{ price.long_cache_read_price|default_if_none:"—" }}</span>
+{% for ttl, rate in price.long_cache_write_prices.items %}
+<span>{% translate "Cache write" %} · {{ ttl }} {{ rate }}</span>
+{% endfor %}
+{% endif %}
+<p>{% translate "Unpriced for usage reports without cache details." %}</p>
+{% endif %}
 </article>
 {% empty %}<p>{% translate "No matching prices." %}</p>{% endfor %}
 {% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">{% translate "Newer" %}</a>{% endif %}

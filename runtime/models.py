@@ -1,5 +1,7 @@
 """Durable control state. The append-only audit log is also the ordered trace."""
 
+from decimal import Decimal
+
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateTimeRangeField
 from django.db import models
@@ -8,6 +10,16 @@ from django.utils import timezone
 
 from accounts.models import Company
 from agents.models import Agent
+from runtime.costs import CONTEXT_THRESHOLDS
+
+TOKEN_RATES = (
+    "input_price",
+    "output_price",
+    "cache_read_price",
+)
+LONG_RATES = tuple("long_" + name for name in TOKEN_RATES)
+SCALAR_RATES = (*TOKEN_RATES, "cache_write_price", *LONG_RATES)
+PRICE_RATES = (*SCALAR_RATES, "cache_write_prices", "long_cache_write_prices")
 
 
 class Connection(models.Model):
@@ -72,7 +84,18 @@ class ModelPrice(models.Model):
     input_price = models.DecimalField(max_digits=12, decimal_places=6, null=True, blank=True)
     output_price = models.DecimalField(max_digits=12, decimal_places=6, null=True, blank=True)
     cache_read_price = models.DecimalField(max_digits=12, decimal_places=6, null=True, blank=True)
+    # Phase 1 writes have no retention information. Never infer a duration from them.
     cache_write_price = models.DecimalField(max_digits=12, decimal_places=6, null=True, blank=True)
+    # Each JSON object maps a retention duration to an exact decimal string.
+    # Keeping both maps on the version makes them immutable with the scalar rates.
+    cache_write_prices = models.JSONField(default=dict, db_default={}, blank=True)
+    long_cache_write_prices = models.JSONField(default=dict, db_default={}, blank=True)
+    context_threshold = models.PositiveIntegerField(null=True, blank=True)
+    long_input_price = models.DecimalField(max_digits=12, decimal_places=6, null=True, blank=True)
+    long_output_price = models.DecimalField(max_digits=12, decimal_places=6, null=True, blank=True)
+    long_cache_read_price = models.DecimalField(
+        max_digits=12, decimal_places=6, null=True, blank=True
+    )
     effective_from = models.DateTimeField(default=timezone.now)
     effective_to = models.DateTimeField(null=True, blank=True)
 
@@ -93,6 +116,33 @@ class ModelPrice(models.Model):
                     cache_write_price__gte=0,
                 ),
                 name="runtime_price_valid_rates",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(**{name + "__gte": 0 for name in LONG_RATES}),
+                name="runtime_nonnegative_tier_rates",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(context_threshold__isnull=True)
+                    & models.Q(
+                        long_cache_write_prices={},
+                        **{name + "__isnull": True for name in LONG_RATES},
+                    )
+                )
+                | (
+                    models.Q(context_threshold__isnull=False)
+                    & (
+                        models.Q(provider="openai", context_threshold=CONTEXT_THRESHOLDS["openai"])
+                        | models.Q(
+                            provider="anthropic", context_threshold=CONTEXT_THRESHOLDS["anthropic"]
+                        )
+                    )
+                    & ~models.Q(
+                        long_cache_write_prices={},
+                        **{name + "__isnull": True for name in LONG_RATES},
+                    )
+                ),
+                name="runtime_context_rule",
             ),
             ExclusionConstraint(
                 name="runtime_price_no_overlap",
@@ -119,9 +169,63 @@ class ModelPrice(models.Model):
     @property
     def needs_free_confirmation(self) -> bool:
         """Zero-only imports require a company admin's decision for this version."""
-        return self.source == self.Source.IMPORT and not any(
-            (self.input_price, self.output_price, self.cache_read_price, self.cache_write_price)
+        return (
+            self.source == self.Source.IMPORT
+            and not any(getattr(self, field) for field in SCALAR_RATES)
+            and not any(
+                Decimal(rate)
+                for rates in (self.cache_write_prices, self.long_cache_write_prices)
+                for rate in rates.values()
+            )
         )
+
+    @property
+    def needs_usage_details(self) -> bool:
+        """Aggregate input alone cannot price these cards, including explicit zero rates."""
+        return self.context_threshold is not None or bool(
+            self.cache_write_prices or self.long_cache_write_prices
+        )
+
+
+class ModelAlias(models.Model):
+    """A dated, direct mapping into the shared catalog for one provider."""
+
+    provider = models.CharField(max_length=80)
+    alias = models.CharField(max_length=255)
+    target = models.CharField(max_length=255)
+    effective_from = models.DateTimeField(default=timezone.now)
+    effective_to = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(effective_to__isnull=True)
+                | models.Q(effective_to__gt=models.F("effective_from")),
+                name="runtime_alias_valid_dates",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(alias=models.F("target")), name="runtime_alias_no_self"
+            ),
+            ExclusionConstraint(
+                name="runtime_alias_no_overlap",
+                expressions=[
+                    ("provider", "="),
+                    ("alias", "="),
+                    (
+                        models.Func(
+                            "effective_from",
+                            "effective_to",
+                            function="TSTZRANGE",
+                            output_field=DateTimeRangeField(),
+                        ),
+                        "&&",
+                    ),
+                ],
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.provider} / {self.alias} → {self.target}"
 
 
 class UsageEvent(models.Model):

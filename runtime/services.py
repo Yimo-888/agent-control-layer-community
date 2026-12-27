@@ -19,7 +19,7 @@ from agents.models import Agent
 from agents.services import runnable_agent
 from audit.models import AuditEntry
 from audit.services import record
-from runtime.costs import calculate_cost
+from runtime.costs import calculate_request_cost
 from runtime.models import Connection, Run, Ticket, UsageEvent
 from runtime.pricing import price_for
 from runtime.schema import LABEL_PATTERN, CreateTicket, Policy, Progress, Read, Start, Usage
@@ -220,18 +220,21 @@ def _charge(run: Run, event: Usage, data: Data, link: Connection) -> None:
     amount = None
     if price and price.ignored_fields:
         data["service_tier"] = link.service_tier
-    if price and (not price.ignored_fields or link.service_tier == Connection.ServiceTier.STANDARD):
+    if (
+        price
+        and not price.needs_usage_details
+        and (not price.ignored_fields or link.service_tier == Connection.ServiceTier.STANDARD)
+    ):
         if price.needs_free_confirmation:
             if price.confirmed_free_for.filter(pk=run.company_id).exists():
                 amount = Decimal(0)
         else:
-            amount = calculate_cost(
+            amount = calculate_request_cost(
+                price,
                 uncached_input=event.inputs,
                 output=event.outputs,
-                input_price=price.input_price,
-                output_price=price.output_price,
-                cache_read_price=price.cache_read_price,
-                cache_write_price=price.cache_write_price,
+                cache_read=0,
+                cache_write_tokens={},
             )
     usage = UsageEvent.objects.create(
         run=run,

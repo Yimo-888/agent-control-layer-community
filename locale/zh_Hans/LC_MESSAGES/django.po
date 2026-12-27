@@ -25,6 +25,9 @@ msgstr "（平台工作人员）"
 msgid "A company needs at least one active admin. Make another member an admin first."
 msgstr "公司至少需要一名启用的管理员，请先将其他成员设为管理员。"
 
+msgid "Above 272,000 input tokens for OpenAI or 100,000 for Anthropic. Include cached input. Enter these rates only for tiered models."
+msgstr "OpenAI 输入超过 272,000 个 token 或 Anthropic 输入超过 100,000 个 token 时适用，包含缓存输入。仅限分档计价模型填写。"
+
 msgid "Account locked: too many login attempts. Please try again later."
 msgstr "登录尝试次数过多，账号已锁定。请稍后重试。"
 
@@ -103,6 +106,9 @@ msgstr "缓存读取"
 msgid "Cache write"
 msgstr "缓存写入"
 
+msgid "Cache write (duration unspecified)"
+msgstr "缓存写入（时长未知）"
+
 msgid "Changes"
 msgstr "变更"
 
@@ -117,6 +123,9 @@ msgstr "请检查数据源配额并等待限流解除。若反复出现，请降
 
 msgid "Choose Standard only if this agent uses standard service. With an unknown tier, calls with standard-only rates remain unpriced."
 msgstr "仅当此智能体使用标准服务时，才选择「标准」。服务等级未知时，仅有标准费率的调用将保持未计价状态。"
+
+msgid "Choose either unspecified or duration-specific writes."
+msgstr "请在时长未知和指定时长的缓存写入价格中二选一。"
 
 msgid "Company"
 msgstr "公司"
@@ -269,6 +278,21 @@ msgstr "登录"
 msgid "Log out %(name)s"
 msgstr "退出登录 %(name)s"
 
+msgid "Long context cache read"
+msgstr "长上下文缓存读取"
+
+msgid "Long context cache write"
+msgstr "长上下文缓存写入"
+
+msgid "Long context input"
+msgstr "长上下文输入"
+
+msgid "Long context output"
+msgstr "长上下文输出"
+
+msgid "Long context rates"
+msgstr "长上下文单价"
+
 msgid "Manage connections"
 msgstr "管理连接"
 
@@ -298,6 +322,9 @@ msgstr "较新记录"
 
 msgid "No agents yet."
 msgstr "还没有智能体。"
+
+msgid "No context rule for this provider."
+msgstr "此提供商没有适用的上下文计价规则。"
 
 msgid "No key"
 msgstr "尚无密钥"
@@ -502,6 +529,9 @@ msgstr "未知"
 #, python-format
 msgid "Unpriced calls: %(count)s"
 msgstr "未计价的调用次数：%(count)s"
+
+msgid "Unpriced for usage reports without cache details."
+msgstr "用量报告缺少缓存明细时不计价。"
 
 msgid "Unpriced until confirmed free"
 msgstr "确认免费前暂不计价"

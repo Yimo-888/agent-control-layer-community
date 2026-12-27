@@ -11,7 +11,8 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
-from runtime.models import ModelPrice
+from runtime.costs import CONTEXT_THRESHOLDS, rate_text
+from runtime.models import PRICE_RATES, ModelPrice
 from runtime.pricing import active_prices
 from runtime.schema import LABEL_PATTERN, MODEL_PATTERN
 
@@ -209,19 +210,127 @@ NESTED_METADATA = METADATA | {
 }
 
 
-def _ignored_fields(row: dict[str, Any]) -> list[str]:
+WRITE = "cache_creation_input_token_cost"
+# The generic field has a known lifetime only in a documented provider pair.
+WRITE_FIELDS = {
+    "anthropic": {WRITE: "5m", WRITE + "_above_1hr": "1h"},
+    "openai": {WRITE: "30m", WRITE + "_above_12hr": "12h"},
+}
+
+
+def _rate_fields(provider: str, row: dict[str, Any]) -> dict[str, str]:
+    """Recognize only the documented standard dimensions for each direct API."""
+    fields = FIELDS.copy()
+    durations = WRITE_FIELDS.get(provider, {})
+    supplied = durations.keys() & row.keys()
+    if supplied - {WRITE}:
+        if WRITE not in supplied or any(row[key] is None for key in supplied):
+            raise ValueError(f"incomplete {provider} cache-write pair")
+        fields.update({key: "write." + durations[key] for key in supplied})
+    if provider in CONTEXT_THRESHOLDS:
+        suffix = f"_above_{CONTEXT_THRESHOLDS[provider] // 1000}k_tokens"
+        fields.update(
+            {
+                key + suffix: "long_" + name
+                for key, name in fields.items()
+                if name != "cache_write_price"
+            }
+        )
+    return fields
+
+
+def _openai_options(row: dict[str, Any], fields: dict[str, str]) -> set[str]:
+    """Separate named nonstandard services only. Never ignore scheduled base rates."""
+    ultrafast = {key + "_ultrafast" for key in fields}
+    options = ultrafast | {
+        "background_completion_window_discount_multiplier_2h",
+        "background_completion_window_discount_multiplier_8h",
+    }
+    options.update(key + "_decisions" for key in fields if "_12hr" not in key)
+    if "scheduled_pricing" in row:
+        schedule = row["scheduled_pricing"]
+        if not isinstance(schedule, list) or not schedule:
+            raise ValueError("unsupported scheduled_pricing")
+        for entry in schedule:
+            if not isinstance(entry, dict):
+                raise ValueError("unsupported scheduled_pricing entry")
+            keys = entry.keys() - {"source", "effective_at"}
+            extra = keys - ultrafast
+            if extra:
+                raise ValueError(
+                    "unsupported scheduled_pricing fields: " + ", ".join(sorted(extra))
+                )
+            if (
+                not keys
+                or not isinstance(entry.get("effective_at"), str)
+                or not isinstance(entry.get("source"), str)
+                or not all(isinstance(entry[k], Decimal) and k in row for k in keys)
+            ):
+                raise ValueError("expected an Ultrafast-only scheduled_pricing entry")
+    return options
+
+
+def _optional_fields(row: dict[str, Any], allowed: set[str]) -> set[str]:
+    """Check the structure too, so an optional field cannot hide a new rate."""
+    ignored = row.keys() & allowed
+    for key in ignored:
+        value = row[key]
+        if key == "search_context_cost_per_query" and isinstance(value, dict):
+            unknown = value.keys() - {
+                "search_context_size_high",
+                "search_context_size_medium",
+                "search_context_size_low",
+            }
+            if unknown:
+                raise ValueError("unsupported pricing fields: " + ", ".join(sorted(unknown)))
+            if all(isinstance(item, Decimal) for item in value.values()):
+                continue
+        if isinstance(value, (dict, list)):
+            raise ValueError(f"unsupported pricing structure: {key}")
+    return ignored
+
+
+def _ignored_fields(row: dict[str, Any], fields: dict[str, str]) -> list[str]:
     """Keep optional fee names once, even when repeated in provider settings."""
-    ignored = row.keys() & OPTIONAL_SERVICES
-    extra = row.keys() - FIELDS.keys() - METADATA - ignored
-    pending = [row[key] for key in row.keys() & METADATA]
+    provider = row["litellm_provider"]
+    tiers = ("batches", "flex", "priority") if provider == "openai" else ("batches",)
+    optional = OPTIONAL_SERVICES | {f"{key}_{tier}" for key in fields for tier in tiers}
+    openai_writes = provider == "openai" and fields[WRITE].startswith("write.")
+    if openai_writes:
+        optional.update(_openai_options(row, fields))
+    ignored = _optional_fields(row, optional)
+    if openai_writes and "scheduled_pricing" in row:
+        ignored.add("scheduled_pricing")
+    extra = row.keys() - fields.keys() - METADATA - ignored
+    pending = [(key, row[key]) for key in row.keys() & METADATA]
     while pending:
-        value = pending.pop()
-        if isinstance(value, dict):
-            ignored.update(value.keys() & OPTIONAL_SERVICES)
-            extra.update(value.keys() - NESTED_METADATA - OPTIONAL_SERVICES)
-            pending.extend(value[key] for key in value.keys() & NESTED_METADATA)
-        elif isinstance(value, list):
-            pending.extend(value)
+        parent, value = pending.pop()
+        if isinstance(value, list):
+            pending.extend((parent, item) for item in value)
+            continue
+        if not isinstance(value, dict):
+            continue
+        ignored.update(_optional_fields(value, optional))
+        unknown = value.keys() - NESTED_METADATA - optional
+        if parent == f"{provider}_chat_model_config" and provider in CONTEXT_THRESHOLDS:
+            # Only accept repeated rates when the top-level value agrees.
+            for key in unknown & fields.keys():
+                if key not in row or value[key] != row[key]:
+                    raise ValueError(f"missing or conflicting top-level rate: {key}")
+                unknown.remove(key)
+        if (
+            provider == "anthropic"
+            and parent == "anthropic_provider_config"
+            and isinstance(value.get("supports_compaction"), bool)
+        ):
+            unknown.discard("supports_compaction")
+        if provider == "anthropic" and parent == "provider_specific_entry":
+            for key in unknown & {"fast", "us"}:
+                if isinstance(value[key], Decimal):
+                    ignored.add(f"{parent}.{key}")
+                    unknown.remove(key)
+        extra.update(unknown)
+        pending.extend((key, value[key]) for key in value.keys() & NESTED_METADATA)
     if extra:
         raise ValueError("unsupported pricing fields: " + ", ".join(sorted(extra)))
     return sorted(ignored)
@@ -245,15 +354,34 @@ def _parse(model: str, row: object) -> ModelPrice:
         raise ValueError("missing or invalid provider")
     if row.get("currency", "USD") != "USD":
         raise ValueError("unsupported currency")
-    ignored_fields = _ignored_fields(row)
-    rates = {field: _per_million(row.get(key)) for key, field in FIELDS.items()}
+    fields = _rate_fields(provider, row)
+    ignored_fields = _ignored_fields(row, fields)
+    rates = {field: _per_million(row.get(key)) for key, field in fields.items()}
     if all(rate is None for rate in rates.values()):
         raise ValueError("no token prices")
+    threshold = None
+    if any(name.startswith("long_") and key in row for key, name in fields.items()):
+        threshold = CONTEXT_THRESHOLDS[provider]
+        for name, rate in rates.items():
+            if name.startswith("long_") and (rate is None) != (rates[name[5:]] is None):
+                raise ValueError(f"incomplete context rates: {name}")
+        if not any(v is not None for k, v in rates.items() if k.startswith("long_")):
+            raise ValueError("empty context rates")
+    writes: dict[str, dict[str, str]] = {}
+    for prefix in ("", "long_"):
+        prices = {}
+        for ttl in WRITE_FIELDS.get(provider, {}).values():
+            amount = rates.pop(f"{prefix}write.{ttl}", None)
+            if amount is not None:
+                prices[ttl] = rate_text(amount)
+        writes[prefix + "cache_write_prices"] = prices
     return ModelPrice(
         provider=provider,
         model=model,
         source=ModelPrice.Source.IMPORT,
+        context_threshold=threshold,
         ignored_fields=ignored_fields,
+        **writes,
         **rates,
     )
 
@@ -301,8 +429,9 @@ class Command(BaseCommand):
                     self.stdout.write(f"Skipped {model!r}: protected override")
                     skipped += 1
                     continue
-                if previous.ignored_fields == price.ignored_fields and all(
-                    getattr(previous, k) == getattr(price, k) for k in FIELDS.values()
+                if all(
+                    getattr(previous, k) == getattr(price, k)
+                    for k in (*PRICE_RATES, "context_threshold", "ignored_fields")
                 ):
                     unchanged += 1
                     continue
