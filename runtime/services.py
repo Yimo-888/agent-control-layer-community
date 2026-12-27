@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import secrets
 from decimal import Decimal
 from typing import Any
@@ -10,6 +11,7 @@ from uuid import UUID
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import QuerySet
+from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
 from accounts.models import Role, User
@@ -17,8 +19,10 @@ from agents.models import Agent
 from agents.services import runnable_agent
 from audit.models import AuditEntry
 from audit.services import record
-from runtime.models import Connection, Run, Ticket
-from runtime.schema import CreateTicket, Policy, Progress, Read, Start, Usage
+from runtime.costs import calculate_cost
+from runtime.models import Connection, Run, Ticket, UsageEvent
+from runtime.pricing import price_for
+from runtime.schema import LABEL_PATTERN, CreateTicket, Policy, Progress, Read, Start, Usage
 
 type Data = dict[str, Any]
 type Message = Read | Progress | Usage | CreateTicket
@@ -39,16 +43,39 @@ def _admin(user: User, agent: Agent) -> None:
 
 
 @transaction.atomic
-def configure(agent: Agent, user: User, action: str, policy: Policy | None = None) -> str:
+def configure(
+    agent: Agent,
+    user: User,
+    action: str,
+    policy: Policy | None = None,
+    *,
+    default_provider: str | None = None,
+    service_tier: str | None = None,
+) -> str:
     """Return the new secret exactly once. Policy changes do not rotate a key."""
     _admin(user, agent)
     Agent.objects.select_for_update().get(pk=agent.pk, company=user.company)
     link, _ = Connection.objects.select_for_update().get_or_create(agent=agent)
     secret = ""
-    changes = {}
+    changes: Data = {}
     if action == "policy" and policy is not None:
-        link.policy = policy.model_dump(mode="json", exclude_defaults=True)
+        if policy.prices:
+            raise Conflict
+        updated = policy.model_dump(mode="json", exclude_defaults=True)
+        if "prices" in link.policy:
+            updated["prices"] = link.policy["prices"]
+        link.policy = updated
         changes = {"policy": link.policy}
+        if default_provider is not None:
+            if default_provider and not re.fullmatch(LABEL_PATTERN, default_provider):
+                raise Conflict
+            link.default_provider = default_provider
+            changes["default_provider"] = default_provider
+        if service_tier is not None:
+            if service_tier not in Connection.ServiceTier.values:
+                raise Conflict
+            link.service_tier = service_tier
+            changes["service_tier"] = service_tier
     elif action == "rotate":
         secret = secrets.token_urlsafe(32)
         link.digest = digest(secret)
@@ -90,6 +117,8 @@ def _summary(run: Run, policy: Policy) -> Data:
         "inputs": run.inputs,
         "outputs": run.outputs,
         "usd": str(run.usd) if run.priced else None,
+        "known_usd": str(run.usd) if run.priced or run.calls > run.unpriced_count else None,
+        "unpriced_count": run.unpriced_count,
         "remaining_calls": max(0, policy.max_calls - run.calls),
         "remaining_tokens": max(0, policy.max_tokens - run.inputs - run.outputs),
     }
@@ -117,11 +146,11 @@ def exchange(secret: str, trace: UUID, message: Start | Message | None) -> Data:
     else:
         run = runs.get(trace=trace)
         if message is not None:
-            reply = _apply(run, policy, message)
+            reply = _apply(run, policy, message, link)
     return _summary(run, policy) | reply
 
 
-def _apply(run: Run, policy: Policy, event: Message) -> Data:
+def _apply(run: Run, policy: Policy, event: Message, link: Connection) -> Data:
     # An idempotency key is bound to the entire request, even the discarded arguments.
     data = event.model_dump(mode="json", exclude_none=True)
     fingerprint = salted_hmac(
@@ -136,7 +165,7 @@ def _apply(run: Run, policy: Policy, event: Message) -> Data:
                 raise Conflict
             if run.checkpoint != event.key:
                 raise Conflict
-        return {"decision": previous.changes["decision"], "replayed": True}
+        return _reply(previous.changes, replayed=True)
     if run.status != "running":
         raise Conflict
 
@@ -147,7 +176,7 @@ def _apply(run: Run, policy: Policy, event: Message) -> Data:
         if decision == "allow":
             data["fields"] = sorted(event.arguments)
     elif isinstance(event, Usage):
-        _charge(run, policy, event, data)
+        _charge(run, event, data, link)
     elif isinstance(event, CreateTicket):
         decision = _ticket_request(run, policy, event)
     elif event.kind == "blocked":
@@ -171,19 +200,62 @@ def _apply(run: Run, policy: Policy, event: Message) -> Data:
         decision = "budget_exceeded"
     run.checkpoint = event.key
     run.save()
-    _log(run, event.kind, data | {"decision": decision, "fingerprint": fingerprint})
-    return {"decision": decision, "replayed": False}
+    data.update(decision=decision, fingerprint=fingerprint)
+    _log(run, event.kind, data)
+    return _reply(data, replayed=False)
 
 
-def _charge(run: Run, policy: Policy, event: Usage, data: Data) -> None:
+def _reply(data: Data, *, replayed: bool) -> Data:
+    reply = {"decision": data["decision"], "replayed": replayed}
+    if "pricing_status" in data:
+        reply["pricing_status"] = data["pricing_status"]
+    return reply
+
+
+def _charge(run: Run, event: Usage, data: Data, link: Connection) -> None:
+    # Legacy reports have no call timestamp. Use the server clock once, after replay checks.
+    at = timezone.now()
+    provider = event.provider or link.default_provider
+    price = price_for(run, provider, event.model, at)
+    amount = None
+    if price and price.ignored_fields:
+        data["service_tier"] = link.service_tier
+    if price and (not price.ignored_fields or link.service_tier == Connection.ServiceTier.STANDARD):
+        if price.needs_free_confirmation:
+            if price.confirmed_free_for.filter(pk=run.company_id).exists():
+                amount = Decimal(0)
+        else:
+            amount = calculate_cost(
+                uncached_input=event.inputs,
+                output=event.outputs,
+                input_price=price.input_price,
+                output_price=price.output_price,
+                cache_read_price=price.cache_read_price,
+                cache_write_price=price.cache_write_price,
+            )
+    usage = UsageEvent.objects.create(
+        run=run,
+        company_id=run.company_id,
+        key=event.key,
+        provider=provider,
+        model=event.model,
+        inputs=event.inputs,
+        outputs=event.outputs,
+        occurred_at=at,
+        price=price,
+        usd=amount,
+        pricing_status="unpriced" if amount is None else "priced",
+    )
+    data.update(pricing_status=usage.pricing_status, price_id=usage.price_id)
+    if provider:
+        data["provider"] = provider
     run.inputs += event.inputs
     run.outputs += event.outputs
     run.calls += 1
-    rates = policy.prices.get(event.model)
-    if rates is None:
+    if amount is None:
         run.priced = False
+        run.unpriced_count += 1
         return
-    amount = (Decimal(rates[0]) * event.inputs + Decimal(rates[1]) * event.outputs) / 1000000
     run.usd += amount
     data["usd"] = str(amount)
 

@@ -9,7 +9,7 @@
 <h2><a href="{% url 'runtime-detail' run.pk %}">{{ run.agent }} · {{ run.context.goal }}</a></h2>
 <span><b>{% translate run.status %}</b> {{ run.waiting.code }} {{ run.waiting.tool }}</span>
 <span>{% translate "Model calls" %} · {{ run.calls }}</span><span>{% blocktranslate with total=run.inputs|add:run.outputs %}{{ total }} tokens{% endblocktranslate %}</span>
-<span>{% if run.priced %}{% blocktranslate with amount=run.usd|floatformat:6 %}Est. ${{ amount }}{% endblocktranslate %}{% else %}{% translate "Cost unavailable" %}{% endif %}</span>
+    {% include "runtime/cost.html" %}
 <code>{{ run.trace }}</code>
 </article>
 {% empty %}<section>{% translate "No runs in this view." %} <a href="{% url 'agent-list' %}">{% translate "Manage connections" %}</a></section>{% endfor %}

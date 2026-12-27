@@ -15,6 +15,7 @@
     {% if user.role != "viewer" %}<a href="{% url 'approval-list' %}">{% translate "Approvals" %}</a>{% endif %}
     <a href="{% url 'agent-list' %}">{% translate "Agents" %}</a>
     {% if view.can_edit %}<a href="{% url 'runtime-runs' %}">{% translate "Runs" %}</a>{% endif %}
+    {% if view.can_edit %}<a href="{% url 'runtime-prices' %}">{% translate "Model prices" %}</a>{% endif %}
     <a href="{% url 'team-list' %}">{% translate "Teams" %}</a>
     <a href="{% url 'member-list' %}">{% translate "Members" %}</a>
     {% if view.can_edit %}<a href="{% url 'audit-list' %}">{% translate "Audit log" %}</a>{% endif %}

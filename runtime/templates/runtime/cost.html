@@ -1,0 +1,9 @@
+{% load i18n %}
+{% if run.priced %}
+<span>{% blocktranslate with amount=run.usd|floatformat:"-12" %}Est. ${{ amount }}{% endblocktranslate %}</span>
+{% else %}
+<span role="alert">{% translate "Cost unavailable" %} · {% blocktranslate with count=run.unpriced_count %}Unpriced calls: {{ count }}{% endblocktranslate %}</span>
+{% if run.calls > run.unpriced_count %}
+<span>{% blocktranslate with amount=run.usd|floatformat:"-12" %}Known subtotal: ${{ amount }}{% endblocktranslate %}</span>
+{% endif %}
+{% endif %}

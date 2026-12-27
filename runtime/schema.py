@@ -6,7 +6,10 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
-Label = Annotated[str, Field(pattern=r"^[a-zA-Z0-9_.-]{1,80}$")]
+LABEL_PATTERN = r"^[a-zA-Z0-9_.-]{1,80}$"
+MODEL_PATTERN = r"^[a-zA-Z0-9_.:/-]{1,255}$"
+Label = Annotated[str, Field(pattern=LABEL_PATTERN)]
+ModelName = Annotated[str, Field(pattern=MODEL_PATTERN)]
 Count = Annotated[int, Field(ge=0, le=100_000_000)]
 Rate = Annotated[str, Field(pattern=r"^[0-9]{1,6}(\.[0-9]{1,6})?$")]
 
@@ -63,7 +66,8 @@ class Policy(Schema):
     tickets: bool = False
     max_calls: int = Field(default=10, ge=1, le=1000)
     max_tokens: int = Field(default=100000, ge=1, le=100000000)
-    prices: dict[Label, tuple[Rate, Rate]] = Field(default_factory=dict)
+    # Read pre-migration policies and accept empty prices from existing policy exporters.
+    prices: dict[Label, tuple[Rate, Rate]] = Field(default_factory=dict, exclude=True)
 
     def check(self, name: str, args: dict[str, Any]) -> str:
         """Return a stable decision code suitable for audit and model correction."""
@@ -124,7 +128,8 @@ class Usage(Event):
     """Report one completed model call."""
 
     kind: Literal["usage"]
-    model: Label
+    model: ModelName
+    provider: Label | None = None
     inputs: Count
     outputs: Count
     ms: Count

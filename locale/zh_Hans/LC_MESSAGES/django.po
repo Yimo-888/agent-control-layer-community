@@ -40,6 +40,9 @@ msgstr "启用"
 msgid "Add agent"
 msgstr "添加智能体"
 
+msgid "Add or override a price"
+msgstr "添加或覆盖单价"
+
 msgid "Add team"
 msgstr "添加团队"
 
@@ -94,17 +97,41 @@ msgstr "请向数据源负责人确认权限。获得授权后再重试，或改
 msgid "Audit log"
 msgstr "审计日志"
 
+msgid "Cache read"
+msgstr "缓存读取"
+
+msgid "Cache write"
+msgstr "缓存写入"
+
 msgid "Changes"
 msgstr "变更"
 
 msgid "Check service health and network access from the connector host. Review the attempt count before retrying."
 msgstr "请在连接器所在主机检查服务状态和网络连接。重试前请查看已尝试的次数。"
 
+msgid "Check the provider, service tier and policy fields. Manage rates under Model prices. The saved settings are shown below."
+msgstr "请检查提供商、服务等级和策略字段。请在「模型价格」中管理单价。下方显示的是已保存的设置。"
+
 msgid "Check the source quota and wait for the rate limit to clear. Reduce worker concurrency if this repeats."
 msgstr "请检查数据源配额并等待限流解除。若反复出现，请降低并发量。"
 
+msgid "Choose Standard only if this agent uses standard service. With an unknown tier, calls with standard-only rates remain unpriced."
+msgstr "仅当此智能体使用标准服务时，才选择「标准」。服务等级未知时，仅有标准费率的调用将保持未计价状态。"
+
 msgid "Company"
 msgstr "公司"
+
+msgid "Confirm free for this company"
+msgstr "确认为本公司免费"
+
+msgid "Confirmed free for this company"
+msgstr "已确认为本公司免费"
+
+msgid "Conflicting legacy rates"
+msgstr "旧版单价冲突"
+
+msgid "Conflicting legacy rates. This agent keeps its own rates until resolved."
+msgstr "旧版单价冲突。解决冲突前，此智能体继续使用原单价。"
 
 msgid "Connection"
 msgstr "连接设置"
@@ -122,8 +149,14 @@ msgstr "为 %(reference)s 创建内部工单，类别为%(category)s"
 msgid "Create ticket"
 msgstr "创建工单"
 
+msgid "Default provider"
+msgstr "默认提供商"
+
 msgid "Description"
 msgstr "描述"
+
+msgid "Each agent keeps its rate. Select one rate for all future calls without a provider or default provider in this company."
+msgstr "每个智能体保留原单价。请选择一个单价，供本公司今后未指定提供商且未设置默认提供商的调用使用。"
 
 msgid "Earlier"
 msgstr "上一页"
@@ -131,9 +164,18 @@ msgstr "上一页"
 msgid "Edit limit"
 msgstr "编辑限额"
 
+msgid "Effective from (UTC)"
+msgstr "生效时间（UTC）"
+
 #, python-format
 msgid "Effective limit for %(agent)s"
 msgstr "%(agent)s 的实际限额"
+
+msgid "Effective to (UTC)"
+msgstr "失效时间（UTC）"
+
+msgid "Enter at least one rate."
+msgstr "请至少填写一项单价。"
 
 #, python-format
 msgid "Est. $%(amount)s"
@@ -144,6 +186,9 @@ msgstr "示例策略"
 
 msgid "Expected one result per case, with the same IDs"
 msgstr "每个用例应有一条结果，且两组用例 ID 必须一致"
+
+msgid "Find a provider or model"
+msgstr "查找提供商或模型"
 
 msgid "Find by trace ID"
 msgstr "按追踪 ID 查找"
@@ -163,6 +208,9 @@ msgstr "给连接器的指引 · 请勿填写凭据或隐私数据"
 msgid "If no limit is set at any level, every order goes to approval."
 msgstr "如果所有层级都没有设置限额，则每笔订单均需审批。"
 
+msgid "Ignored fields"
+msgstr "已忽略的字段"
+
 #, python-format
 msgid "In effect for %(agent)s"
 msgstr "对 %(agent)s 生效"
@@ -171,14 +219,14 @@ msgstr "对 %(agent)s 生效"
 msgid "Inherited from %(label)s: %(source)s."
 msgstr "继承自%(label)s「%(source)s」。"
 
+msgid "Input"
+msgstr "输入"
+
 msgid "Intake"
 msgstr "订单接入"
 
 msgid "Invalid amount"
 msgstr "金额无效"
-
-msgid "Invalid policy. Check field types, bounds and price strings. The saved policy is shown below."
-msgstr "策略无效，请检查字段类型、取值范围和单价字符串。下方显示的是此前保存的策略。"
 
 msgid "Issue key"
 msgstr "生成密钥"
@@ -186,11 +234,18 @@ msgstr "生成密钥"
 msgid "Key active"
 msgstr "密钥有效"
 
+#, python-format
+msgid "Known subtotal: $%(amount)s"
+msgstr "已计价小计：$%(amount)s"
+
 msgid "Language"
 msgstr "语言"
 
 msgid "Later"
 msgstr "下一页"
+
+msgid "Leave a rate blank if unknown. An empty start means now. An empty end means no expiry. A new version ends the previous company rate at its start."
+msgstr "未知单价请留空。生效时间留空表示立即生效，失效时间留空表示长期有效。新版本生效时，原公司单价失效。"
 
 msgid "Leave the amount empty to remove the limit."
 msgstr "留空可移除该限额。"
@@ -223,11 +278,14 @@ msgstr "请在连接器日志中核对追踪 ID 和步骤 ID。确认修复后�
 msgid "Members"
 msgstr "成员"
 
-msgid "Missing model rate"
-msgstr "缺少模型单价"
+msgid "Model"
+msgstr "模型"
 
 msgid "Model calls"
 msgstr "模型调用次数"
+
+msgid "Model prices"
+msgstr "模型价格"
 
 msgid "Name"
 msgstr "名称"
@@ -253,6 +311,9 @@ msgstr "尚未设置限额，所有订单均需审批。"
 msgid "No limit set"
 msgstr "未设置限额"
 
+msgid "No matching prices."
+msgstr "没有匹配的价格。"
+
 msgid "No order is waiting for approval."
 msgstr "暂无待审批订单。"
 
@@ -271,8 +332,8 @@ msgstr "暂无记录。"
 msgid "Older"
 msgstr "较早记录"
 
-msgid "Only listed reads are allowed. Tickets need administrator approval. Enter input and output prices in USD per million tokens."
-msgstr "只允许清单中的读取操作。创建工单需要管理员批准。请按每百万 token 的美元价格填写输入和输出单价。"
+msgid "Only listed reads are allowed. Tickets need administrator approval."
+msgstr "只允许清单中的读取操作。创建工单需要管理员批准。"
 
 #, python-format
 msgid "Open %(url)s"
@@ -291,6 +352,9 @@ msgstr "订单限额（美元）"
 #, python-format
 msgid "Orders above %(limit)s USD go to approval."
 msgstr "超过 %(limit)s 美元的订单需审批。"
+
+msgid "Output"
+msgstr "输出"
 
 msgid "Over the limit"
 msgstr "超出限额"
@@ -312,6 +376,12 @@ msgstr "个人"
 
 msgid "Policy JSON"
 msgstr "策略 JSON"
+
+msgid "Price dates conflict. Check the existing versions."
+msgstr "价格有效期冲突，请检查已有版本。"
+
+msgid "Provider"
+msgstr "提供商"
 
 msgid "Reason"
 msgstr "原因"
@@ -352,11 +422,26 @@ msgstr "保存"
 msgid "Save policy"
 msgstr "保存策略"
 
+msgid "Save price"
+msgstr "保存单价"
+
+msgid "Search"
+msgstr "搜索"
+
 msgid "Select Catalog agent, then Use another source. Refresh to see the result."
 msgstr "在网页选择简体中文，打开 Catalog agent，点击“改用其他数据源”，刷新查看结果。"
 
+msgid "Service tier"
+msgstr "服务等级"
+
 msgid "Set on the agent itself."
 msgstr "限额由智能体自身设置。"
+
+msgid "Shared"
+msgstr "共享"
+
+msgid "Standard"
+msgstr "标准"
 
 msgid "Status"
 msgstr "状态"
@@ -384,6 +469,9 @@ msgstr "智能体必须属于同一家公司。"
 msgid "The company of a %(object)s cannot be changed."
 msgstr "无法更改%(object)s所属的公司。"
 
+msgid "The end must be after the start."
+msgstr "失效时间必须晚于生效时间。"
+
 msgid "The most specific limit that is set wins. Levels without a limit inherit the one above."
 msgstr "优先使用最具体的限额，未设置时继承上一级的值。"
 
@@ -405,6 +493,19 @@ msgstr "时间线"
 msgid "Tool permissions and budgets"
 msgstr "工具权限与预算"
 
+msgid "USD per million tokens. Company prices take priority over shared prices. A dash means the rate is unknown."
+msgstr "单价以每百万 token 的美元价格表示。公司单价优先于共享单价。横线表示单价未知。"
+
+msgid "Unknown"
+msgstr "未知"
+
+#, python-format
+msgid "Unpriced calls: %(count)s"
+msgstr "未计价的调用次数：%(count)s"
+
+msgid "Unpriced until confirmed free"
+msgstr "确认免费前暂不计价"
+
 msgid "Unreadable"
 msgstr "无法读取"
 
@@ -416,6 +517,12 @@ msgstr "改用其他数据源"
 
 msgid "Use the local demo configuration only"
 msgstr "请仅使用本地演示配置"
+
+msgid "Use this rate"
+msgstr "使用此单价"
+
+msgid "Used when a call omits the provider. Leave blank to use only migrated legacy rates."
+msgstr "调用未指定提供商时使用。留空则仅使用迁移的旧版单价。"
 
 msgid "Username"
 msgstr "用户名"
@@ -474,6 +581,12 @@ msgstr "执行受阻"
 msgid "bug"
 msgstr "故障"
 
+msgid "cache_read_price"
+msgstr "缓存读取单价"
+
+msgid "cache_write_price"
+msgstr "缓存写入单价"
+
 msgid "category"
 msgstr "类别"
 
@@ -507,11 +620,20 @@ msgstr "已创建"
 msgid "decision"
 msgstr "决策"
 
+msgid "default_provider"
+msgstr "默认提供商"
+
 msgid "description"
 msgstr "描述"
 
 msgid "domain"
 msgstr "域名"
+
+msgid "effective_from"
+msgstr "生效时间"
+
+msgid "effective_to"
+msgstr "失效时间"
 
 msgid "environment"
 msgstr "环境"
@@ -534,6 +656,9 @@ msgstr "目标"
 msgid "human response"
 msgstr "人工反馈"
 
+msgid "input_price"
+msgstr "输入单价"
+
 msgid "inputs"
 msgstr "输入"
 
@@ -542,6 +667,9 @@ msgstr "启用"
 
 msgid "key"
 msgstr "事件键"
+
+msgid "legacy price resolved"
+msgstr "已解决旧版单价冲突"
 
 msgid "limit changed"
 msgstr "修改限额"
@@ -586,6 +714,9 @@ msgstr "订单限额"
 msgid "order_limit"
 msgstr "订单限额"
 
+msgid "output_price"
+msgstr "输出单价"
+
 msgid "outputs"
 msgstr "输出"
 
@@ -597,6 +728,21 @@ msgstr "已修改密码"
 
 msgid "paused"
 msgstr "已暂停"
+
+msgid "price added"
+msgstr "已添加价格"
+
+msgid "price_id"
+msgstr "价格编号"
+
+msgid "priced"
+msgstr "已计价"
+
+msgid "pricing_status"
+msgstr "计价状态"
+
+msgid "provider"
+msgstr "提供商"
 
 msgid "quality"
 msgstr "质量"
@@ -634,6 +780,9 @@ msgstr "订单已停止"
 msgid "running"
 msgstr "运行中"
 
+msgid "service_tier"
+msgstr "服务等级"
+
 msgid "shop"
 msgstr "店铺"
 
@@ -642,6 +791,12 @@ msgstr "店铺"
 
 msgid "sources"
 msgstr "来源"
+
+msgid "standard"
+msgstr "标准"
+
+msgid "standard tier, token cost only"
+msgstr "标准服务等级，仅计 token 费用"
 
 msgid "started"
 msgstr "开始任务"
@@ -678,6 +833,12 @@ msgstr "超时"
 
 msgid "tool"
 msgstr "工具"
+
+msgid "unknown"
+msgstr "未知"
+
+msgid "unpriced"
+msgstr "未计价"
 
 msgid "updated"
 msgstr "已更新"

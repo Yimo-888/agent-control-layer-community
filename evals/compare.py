@@ -10,6 +10,7 @@ from statistics import median
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from config.language import console_translation
+from runtime.costs import calculate_cost
 
 
 class Observation(BaseModel):
@@ -34,7 +35,9 @@ def score(cases: dict[str, str], results: bytes, rates: list[Decimal]) -> str:
     times = sorted(row.ms for row in rows.values())
     inputs = sum(row.inputs for row in rows.values())
     outputs = sum(row.outputs for row in rows.values())
-    cost = (inputs * rates[0] + outputs * rates[1]) / 1_000_000
+    cost = calculate_cost(
+        uncached_input=inputs, output=outputs, input_price=rates[0], output_price=rates[1]
+    )
     n = len(rows)
     return (
         f"{n - len(misses)}/{n} {_('passed')} ({1 - len(misses) / n:.1%}) | "

@@ -16,7 +16,7 @@ from accounts.models import User
 from agents.models import Agent, Status
 from agents.services import set_status
 from audit.models import AuditEntry
-from runtime.models import Connection, Run, Ticket
+from runtime.models import Connection, ModelPrice, Run, Ticket
 from runtime.schema import Policy
 from runtime.services import Conflict, configure, history, respond
 
@@ -29,7 +29,6 @@ RULES = {
         }
     },
     "tickets": True,
-    "prices": {"mock": ["1.5", "3"]},
     "max_calls": 1,
 }
 
@@ -46,7 +45,21 @@ def call(
 @pytest.fixture
 def path(client: Client, admin: User, agent: Agent) -> str:
     """Provision a single scoped connector and start one run."""
-    configure(agent, admin, "policy", Policy.model_validate_json(json.dumps(RULES)))
+    ModelPrice.objects.create(
+        company=agent.company,
+        provider="test",
+        model="mock",
+        input_price="1.5",
+        output_price="3",
+        source="admin",
+    )
+    configure(
+        agent,
+        admin,
+        "policy",
+        Policy.model_validate_json(json.dumps(RULES)),
+        default_provider="test",
+    )
     token = configure(agent, admin, "rotate")
     client.defaults["HTTP_AUTHORIZATION"] = "Bearer " + token
     url = f"/api/v1/runs/{uuid4()}/"

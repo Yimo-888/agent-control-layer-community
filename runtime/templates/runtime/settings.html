@@ -12,15 +12,24 @@
 <p><code>PUT /api/v1/runs/&lt;uuid&gt;/</code> {% translate "starts a run. Use POST for steps and GET for progress." %}</p>
 </section>
 <section><h2>{% translate "Tool permissions and budgets" %}</h2>
-<p>{% translate "Only listed reads are allowed. Tickets need administrator approval. Enter input and output prices in USD per million tokens." %}</p>
+<p>{% translate "Only listed reads are allowed. Tickets need administrator approval." %}</p>
+<a href="{% url 'runtime-prices' %}">{% translate "Model prices" %}</a>
+{% if conflict and not default_provider %}<p role="alert">{% translate "Conflicting legacy rates. This agent keeps its own rates until resolved." %}</p>{% endif %}
 <details><summary>{% translate "Example policy" %}</summary>
 <pre>{"reads":{"lookup":{"item":{"type":"integer","minimum":1}}},
- "max_calls":10,"max_tokens":100000,"tickets":false,
- "prices":{"example-model":["1.00","4.00"]}}</pre>
+ "max_calls":10,"max_tokens":100000,"tickets":false}</pre>
 {% translate "For financial research, paste the output from" %} <code>python -m finagent.managed --policy</code>.
 </details>
-{% if error %}<p role="alert">{% translate "Invalid policy. Check field types, bounds and price strings. The saved policy is shown below." %}</p>{% endif %}
+{% if error %}<p role="alert">{% translate "Check the provider, service tier and policy fields. Manage rates under Model prices. The saved settings are shown below." %}</p>{% endif %}
 <form method="post">{% csrf_token %}
+<label>{% translate "Default provider" %}<input name="default_provider" maxlength="80" value="{{ default_provider }}"></label>
+<p>{% translate "Used when a call omits the provider. Leave blank to use only migrated legacy rates." %}</p>
+<label>{% translate "Service tier" %}
+<select name="service_tier">
+<option value="unknown"{% if service_tier == "unknown" %} selected{% endif %}>{% translate "Unknown" %}</option>
+<option value="standard"{% if service_tier == "standard" %} selected{% endif %}>{% translate "Standard" %}</option>
+</select></label>
+<p>{% translate "Choose Standard only if this agent uses standard service. With an unknown tier, calls with standard-only rates remain unpriced." %}</p>
 <textarea aria-label="{% translate 'Policy JSON' %}" name="policy" rows="16" required maxlength="32768">{{ policy }}</textarea>
 <button name="action" value="policy">{% translate "Save policy" %}</button></form></section>
 {% endblock %}

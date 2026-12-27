@@ -1,0 +1,53 @@
+{% extends "runtime/layout.html" %}
+{% load i18n %}
+{% block content %}
+<header><h1>{% translate "Model prices" %}</h1><a href="{% url 'agent-list' %}">{% translate "Agents" %}</a></header>
+<p>{% translate "USD per million tokens. Company prices take priority over shared prices. A dash means the rate is unknown." %}</p>
+{% if conflicts %}
+<section class="waiting" role="alert">
+<h2>{% translate "Conflicting legacy rates" %}</h2>
+<p>{% translate "Each agent keeps its rate. Select one rate for all future calls without a provider or default provider in this company." %}</p>
+{% for price, agent_name in conflicts %}
+<form method="post" class="actions">{% csrf_token %}
+<code>{{ price.model }} · {{ agent_name }} · {{ price.provider }}</code>
+<span>{% translate "Input" %} {{ price.input_price }} · {% translate "Output" %} {{ price.output_price }}</span>
+<button name="resolve" value="{{ price.pk }}">{% translate "Use this rate" %}</button>
+</form>
+{% endfor %}
+</section>
+{% endif %}
+<section>
+<h2>{% translate "Add or override a price" %}</h2>
+<p>{% translate "Leave a rate blank if unknown. An empty start means now. An empty end means no expiry. A new version ends the previous company rate at its start." %}</p>
+<form method="post">{% csrf_token %}
+{{ form.as_p }}
+<button>{% translate "Save price" %}</button>
+</form>
+</section>
+<form method="get"><label>{% translate "Find a provider or model" %}<input name="q" value="{{ query }}"></label><button>{% translate "Search" %}</button></form>
+{% for price in page %}
+<article>
+<h2>{{ price.provider }} · {{ price.model }}</h2>
+<p>{% if price.company_id %}{% translate "Company" %}{% else %}{% translate "Shared" %}{% endif %} ·
+{{ price.effective_from|date:"Y-m-d H:i:s" }} → {{ price.effective_to|date:"Y-m-d H:i:s"|default:"…" }} UTC</p>
+{% if price.ignored_fields %}
+<details><summary>{% translate "standard tier, token cost only" %}</summary>
+{% translate "Ignored fields" %} · <code>{{ price.ignored_fields|join:", " }}</code></details>
+{% endif %}
+{% if price.needs_free_confirmation %}
+{% if price.pk in confirmed_free_ids %}<p>{% translate "Confirmed free for this company" %}</p>
+{% else %}<p role="alert">{% translate "Unpriced until confirmed free" %}</p>
+{% if not price.effective_to %}
+<form method="post">{% csrf_token %}<button name="confirm_free" value="{{ price.pk }}">{% translate "Confirm free for this company" %}</button></form>
+{% endif %}
+{% endif %}
+{% endif %}
+<span>{% translate "Input" %} {{ price.input_price|default_if_none:"—" }}</span>
+<span>{% translate "Output" %} {{ price.output_price|default_if_none:"—" }}</span>
+<span>{% translate "Cache read" %} {{ price.cache_read_price|default_if_none:"—" }}</span>
+<span>{% translate "Cache write" %} {{ price.cache_write_price|default_if_none:"—" }}</span>
+</article>
+{% empty %}<p>{% translate "No matching prices." %}</p>{% endfor %}
+{% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">{% translate "Newer" %}</a>{% endif %}
+{% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">{% translate "Older" %}</a>{% endif %}
+{% endblock %}

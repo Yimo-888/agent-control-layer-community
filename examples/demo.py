@@ -2,6 +2,7 @@
 
 import os
 import secrets
+from decimal import Decimal
 from threading import Thread
 from time import sleep
 from uuid import uuid4
@@ -22,6 +23,8 @@ def provision() -> tuple[str, str, str]:
     from accounts.models import Company, Role, User
     from agents.models import Agent, Status
     from agents.services import set_status
+    from runtime.models import ModelPrice
+    from runtime.pricing import add_price
     from runtime.schema import Policy
     from runtime.services import configure
 
@@ -31,10 +34,13 @@ def provision() -> tuple[str, str, str]:
     admin = User.objects.create_user(username, password=password, company=company, role=Role.ADMIN)
     agent = Agent.objects.create(company=company, name="Catalog agent")
     fields = {"item": {"type": "integer", "minimum": 1}}
-    policy = Policy.model_validate(
-        {"reads": {"catalog": fields, "archive": fields}, "prices": {"demo": ("1", "4")}}
+    policy = Policy.model_validate({"reads": {"catalog": fields, "archive": fields}})
+    add_price(
+        company,
+        admin,
+        ModelPrice(provider="demo", model="demo", input_price=Decimal(1), output_price=Decimal(4)),
     )
-    configure(agent, admin, "policy", policy)
+    configure(agent, admin, "policy", policy, default_provider="demo")
     set_status(agent, Status.ACTIVE, admin)
     return username, password, configure(agent, admin, "rotate")
 

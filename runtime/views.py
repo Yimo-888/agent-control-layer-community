@@ -7,7 +7,10 @@ from uuid import UUID
 
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
-from django.db.models import QuerySet
+from django.core.exceptions import ValidationError as FormError
+from django.core.paginator import Paginator
+from django.db import IntegrityError
+from django.db.models import Q, QuerySet
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.decorators import method_decorator
@@ -22,7 +25,9 @@ from accounts.models import User
 from accounts.views import CompanyMixin
 from agents.models import Agent
 from agents.services import AgentNotRunnableError
-from runtime.models import Connection, Run
+from runtime.forms import PriceForm
+from runtime.models import Connection, ModelPrice, Run
+from runtime.pricing import LEGACY, add_price, confirm_free, conflicts, resolve_conflict
 from runtime.schema import Policy
 from runtime.services import Conflict, configure, history, respond
 
@@ -48,7 +53,14 @@ class Settings(CompanyMixin, View):
             if len(raw) > 32768:
                 raise Conflict
             policy = Policy.model_validate_json(raw) if action == "policy" else None
-            key = configure(agent, request.user, action, policy)
+            key = configure(
+                agent,
+                request.user,
+                action,
+                policy,
+                default_provider=request.POST.get("default_provider"),
+                service_tier=request.POST.get("service_tier"),
+            )
         except (ValidationError, Conflict):
             return self._page(request, agent, error=True)
         if not key:
@@ -57,7 +69,8 @@ class Settings(CompanyMixin, View):
 
     def _page(self, request: HttpRequest, agent: Agent, **extra: Any) -> HttpResponse:
         link = Connection.objects.filter(agent=agent).first()
-        data = link.policy if link else Policy().model_dump(mode="json")
+        data = link.policy.copy() if link else Policy().model_dump(mode="json")
+        data.pop("prices", None)
         return render(
             request,
             "runtime/settings.html",
@@ -65,10 +78,73 @@ class Settings(CompanyMixin, View):
                 "agent": agent,
                 "connected": link and link.digest is not None,
                 "policy": json.dumps(data, indent=2),
+                "default_provider": link.default_provider if link else "",
+                "service_tier": link.service_tier if link else Connection.ServiceTier.UNKNOWN,
+                "conflict": conflicts(self.company)
+                .filter(provider=f"{LEGACY}/{agent.pk}")
+                .exists(),
                 "view": self,
                 **extra,
             },
             status=400 if extra.get("error") else 200,
+        )
+
+
+@method_decorator(never_cache, name="dispatch")
+class Prices(CompanyMixin, View):
+    """Company admins see shared rates and their own history and overrides."""
+
+    def get(self, request: HttpRequest) -> HttpResponse:
+        """Show price history without exposing another company's overrides."""
+        return self._page(request, PriceForm())
+
+    def post(self, request: HttpRequest) -> HttpResponse:
+        """Create an override, confirm a free version or resolve a migrated rate."""
+        if not isinstance(request.user, User):
+            raise PermissionDenied
+        form = PriceForm(request.POST)
+        try:
+            if "resolve" in request.POST:
+                resolve_conflict(self.company, request.user, int(request.POST["resolve"]))
+            elif "confirm_free" in request.POST:
+                confirm_free(self.company, request.user, int(request.POST["confirm_free"]))
+            elif form.is_valid():
+                add_price(self.company, request.user, ModelPrice(**form.cleaned_data))
+            else:
+                return self._page(request, form, 400)
+        except (ModelPrice.DoesNotExist, ValueError, OverflowError):
+            return HttpResponse(status=404)
+        except (IntegrityError, FormError):
+            form.add_error(None, gettext("Price dates conflict. Check the existing versions."))
+            return self._page(request, form, 409)
+        return redirect("runtime-prices")
+
+    def _page(self, request: HttpRequest, form: PriceForm, status: int = 200) -> HttpResponse:
+        prices = ModelPrice.objects.filter(Q(company=self.company) | Q(company__isnull=True))
+        query = request.GET.get("q", "").strip()
+        if query:
+            prices = prices.filter(Q(model__icontains=query) | Q(provider__icontains=query))
+        pages = Paginator(prices.order_by("provider", "model", "-effective_from", "pk"), 50)
+        exceptions = list(conflicts(self.company))
+        agents = Agent.objects.filter(
+            company=self.company,
+            pk__in=[p.provider.removeprefix(f"{LEGACY}/") for p in exceptions],
+        )
+        names = {f"{LEGACY}/{pk}": name for pk, name in agents.values_list("pk", "name")}
+        return render(
+            request,
+            "runtime/prices.html",
+            {
+                "view": self,
+                "form": form,
+                "conflicts": [(p, names.get(p.provider, "")) for p in exceptions],
+                "confirmed_free_ids": prices.filter(confirmed_free_for=self.company).values_list(
+                    "pk", flat=True
+                ),
+                "page": pages.get_page(request.GET.get("page")),
+                "query": query,
+            },
+            status=status,
         )
 
 

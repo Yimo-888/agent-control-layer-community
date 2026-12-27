@@ -13,14 +13,42 @@ Use any HTTP client or the standalone [Python client](../sdk/client.py). The ser
   "reads": {"catalog": {"item": {"type":"integer","minimum":1,"maximum":99999}}},
   "tickets": true,
   "max_calls": 10,
-  "max_tokens": 100000,
-  "prices": {"example-model":["1.00","4.00"]}
+  "max_tokens": 100000
 }
 ```
 
-This example uses illustrative prices in USD per million input and output tokens. Configure each actual model ID separately. Rates apply when usage arrives. A missing price makes the total unavailable. This estimates ordinary input and output only and excludes provider fees, cache pricing and calls that return no usage.
-
 The read policy supports a flat object of string, integer and boolean fields. All fields are required unless marked `"required":false`. Strings accept `enum` and `maxLength`, integers accept `minimum` and `maximum`. Additional arguments are rejected.
+
+## Model prices
+
+Company admins manage USD rates per million tokens at **Model prices** (`/model-prices/`). Use the exact provider and model identifiers, including any model prefix in the catalog. A company price overrides the entire shared entry. Its start is inclusive and its end is exclusive, in UTC. Leave the start blank for now or the end blank for an open-ended price. Adding a new version closes the previous company version. Leave an unknown rate blank. Enter zero only for a category you know is free.
+
+On upgrade, run Django migrations as the schema owner. Migration `0002` enables PostgreSQL's bundled `btree_gist` extension to prevent overlapping versions. Migration `0003` copies existing policy prices without guessing a provider. It counts earlier unpriced calls from the audit log and preserves prior totals. Old calls stay in the original audit log. New calls also have a `UsageEvent` with the selected price ID, amount and status. The server never recalculates historical charges when prices change.
+
+Set **Agents → Connection → Default provider** for an agent that omits the provider. If both the call and the setting omit it, only migrated rates apply. The reserved label `@legacy` identifies a company rate. Where agents had conflicting rates, `@legacy/<agent ID>` preserves each agent's rate. **Model prices** shows each agent's name and ID and lets an admin choose one rate for future provider-less calls in that company. A configured provider with no matching price leaves the call unpriced. Saving a policy preserves the agent's original prices, even if an older exporter sends an empty `prices` object. Manage new rates under **Model prices**.
+
+### Rollback
+
+Back up the database before upgrading. Reversing `0003` with `python manage.py migrate runtime 0002` keeps prices, charges and unpriced counts. Reapplying it preserves existing price versions and conflict resolutions.
+
+Reversing `0002` with `python manage.py migrate runtime 0001` stops if **any** `UsageEvent` exists, including unpriced events. Recovery then requires restoring a pre-upgrade backup or applying a forward fix. A restore loses changes since the backup. With no events, reversal removes the price and usage tables, free confirmations, unpriced counts, default providers and service tiers. Original policy prices, run totals, audit entries and `btree_gist` remain.
+
+### Import the shared catalog
+
+Use a reviewed local copy of [LiteLLM's JSON](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json). Preview it first.
+
+```sh
+uv run --locked --env-file .env python manage.py import_model_prices /path/to/model_prices_and_context_window.json --dry-run
+uv run --locked --env-file .env python manage.py import_model_prices /path/to/model_prices_and_context_window.json
+```
+
+The command uses `litellm_provider` and the exact JSON key. It converts per-token input, output, cache-read and cache-creation rates to per-million rates using decimals. Rates must fit six integer and six fractional digits per million. It reports skipped entries and reasons, including unknown fields, context tiers, multiple cache-write durations and entries with no token rates. Skipped or absent entries leave any previously imported rates in place. Review the report before relying on the catalog. Changes create shared versions at import time. Repeating the same import leaves existing versions and admin overrides intact.
+
+When only known batch, flex, priority, regional processing, FedRAMP or search charges are omitted, **Model prices** labels the result **standard tier, token cost only**. Expand the label to see the ignored field names. **Agents → Connection → Service tier** defaults to **Unknown** for new and existing agents. These rates leave calls unpriced until an admin selects **Standard** for that agent. Use Standard only if the agent uses standard service. Optional fees are excluded.
+
+If all supplied token rates are zero, calls stay unpriced until an admin verifies that the model is free and selects **Confirm free for this company**. Confirmation covers future calls for that company and price version only. The service tier requirement still applies. Earlier events keep their original status.
+
+The calculator charges each token once at its category's rate. Current connectors report only `inputs` and `outputs`, so these calls use ordinary input and output rates at server receipt time. The server cannot infer cache usage, provider fees or calls the connector never reports. The [offline comparison CLI](../evals/README.md) uses the same calculation with its supplied rates.
 
 ## Python example
 
@@ -72,6 +100,7 @@ Send `Authorization: Bearer <agent key>` and `Content-Type: application/json` to
 
 - PUT once with `{"goal":"catalog_lookup","environment":"prod","version":"v1"}`. Retry with identical context after transport failures.
 - GET returns status, agent ID, last accepted event key, pending review, feedback by event key, usage, estimated USD and remaining budgets. A checkpoint key is a cursor. The caller persists private model and tool state locally.
+- Usage accepts an optional `provider` label. Model identifiers also accept slashes and colons, up to 255 characters. A usage reply includes `pricing_status` (`priced` or `unpriced`). When any call lacks a required rate, `usd` is null. Check `unpriced_count` and `known_usd` for the known subtotal, which is null when all calls are unpriced.
 - POST one event per step, in execution order. Serialize requests for each trace. Retry a lost response with exactly the same key and payload, including timing. The server stores a keyed fingerprint. A reused key with different data returns 409. A read permit can be replayed only while current and still permitted.
 
 | Action | POST body |
@@ -96,8 +125,14 @@ PostgreSQL holds the run, policy, tickets and append-only events. Raw read argum
 
 ## Review and checks
 
-Start with `schema.py`, then `api.py`, `services.exchange`, `_apply`, `respond`, `models.py`, `views.py` and `templates/runtime/`. The two migrations create the new state and index the existing audit trail.
+Start with `schema.py`, then `api.py`, `services.exchange`, `_apply`, `pricing.py`, `costs.py`, `respond`, `models.py`, `views.py` and `templates/runtime/`.
 
 See [the example agent](../examples/agent.py). The Python client retries transient transport errors and HTTP 408, 429, 500, 502, 503 and 504 up to two times with the original request. It never follows redirects. A tool needs its own safe retry policy. Treat an ambiguous write outcome as pending until the destination confirms its business reference.
 
 Run the [local checks](../CONTRIBUTING.md). The integration test in [test_connector.py](../tests/test_connector.py) starts the agent in a second process after a human review and checks the resulting reads and token totals.
+
+### Requirements for later phases
+
+- Start Phase 2 with context tiers, separate 5-minute and 1-hour cache-write prices, and explicit model aliases.
+- Phase 2 must bound the difference between `occurred_at` and server time to prevent backdating. Match `response_model` exactly or through an explicit alias. Never use fuzzy matching.
+- Phase 3 must charge late usage even after its reservation expires. Agents with direct provider access can bypass pre-call checks, so a spending budget cannot be a hard limit.

@@ -6,7 +6,7 @@
 <section class="{{ run.status }}">
 <span><b>{% translate run.status %}</b> · {{ run.checkpoint }}</span><span>{{ run.context.environment }} · {{ run.context.version }}</span>
 <span>{% translate "Model calls" %} · {{ run.calls }}</span><span>{% blocktranslate with inputs=run.inputs outputs=run.outputs %}{{ inputs }} in / {{ outputs }} out{% endblocktranslate %}</span>
-<span>{% if run.priced %}{% blocktranslate with amount=run.usd|floatformat:6 %}Est. ${{ amount }}{% endblocktranslate %}{% else %}{% translate "Missing model rate" %}{% endif %}</span>
+{% include "runtime/cost.html" %}
 <p><small>{{ run.created_at|date:"H:i:s" }} → {{ run.updated_at|date:"H:i:s T" }} · {% translate "Usage and outcomes reported by connector" %}</small></p>
 </section>
 {% if run.waiting %}
@@ -36,7 +36,8 @@
 <article class="{{ event.action }} {% if event.fields.decision != 'allow' %}denied{% endif %}">
 <time>{{ event.at|date:"Y-m-d H:i:s T" }}</time> · <b>{% translate event.action %}</b>
 {% if event.actor %} · {% blocktranslate with actor=event.actor %}operator #{{ actor }}{% endblocktranslate %}{% endif %}
-<div>{% for key, value in event.fields.items %}<span><small>{% translate key %}</small> <code>{{ value }}</code></span>{% endfor %}</div>
+{% if event.fields.service_tier %}<p>{% translate "standard tier, token cost only" %}</p>{% endif %}
+<div>{% for key, value in event.fields.items %}<span><small>{% translate key %}</small> <code>{% if key == "pricing_status" or key == "service_tier" %}{% translate value %}{% else %}{{ value|default_if_none:"—" }}{% endif %}</code></span>{% endfor %}</div>
 </article>
 {% endfor %}
 {% endblock %}
