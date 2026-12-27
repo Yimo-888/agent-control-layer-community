@@ -44,6 +44,28 @@ if state["status"] == "running" and not state["checkpoint"]:
 
 This example checks permission before the first read. The [restartable agent](../examples/agent.py) shows how to report a blocked step, retrieve feedback and request a fresh authorization.
 
+## Financial Research Agent
+
+Use a Financial Research Agent checkout that includes `finagent.managed` and `evals.connector_demo`. The managed CLI sends events to Community. The agent's regular CLI and evidence web app run independently.
+
+To test the connection without a provider account, prepare the [local test services](../CONTRIBUTING.md#local-checks) and run this command from the Community checkout. Use an absolute path to a trusted checkout with its dependencies installed. Set `FINAGENT_PYTHON` if the agent's interpreter is outside `venv/bin/python`.
+
+```sh
+FINAGENT_ROOT=/path/to/financial-research-agent \
+  uv run --locked --env-file .env pytest --no-cov -q tests/test_financial_bridge.py
+```
+
+The [integration test](../tests/test_financial_bridge.py) imports the exported tool policy and runs the connector in separate processes against a temporary Django server. It simulates the model and an SEC access failure. It checks switching sources, stopping, retrying after a tool is removed from the policy, and resuming without duplicate usage. These tests skip when `FINAGENT_ROOT` is unset.
+
+For a live run, start the [local service](../docs/operations.md#create-your-first-company) on `127.0.0.1:8001` if the agent's UI uses port 8000. In the financial checkout, run `venv/bin/python -m finagent.managed --policy`. Save the JSON under **Agents → Connection** for a dedicated registration, issue a key and resume the agent. Set `CONTROL_URL=http://127.0.0.1:8001`, `CONTROL_TOKEN` and `CONTROL_ENV=local` in the agent's private `.env`. If a proxy is configured, include `127.0.0.1,localhost,::1` in `NO_PROXY`. Keep the agent's provider and SEC settings on the agent host.
+
+```sh
+# Run in the financial checkout. This uses the configured model and may incur charges.
+venv/bin/python -m finagent.managed --ticker AAPL "What was Apple's FY2023 revenue?"
+```
+
+Search **Runs** for the printed trace ID. After reviewing a blocked step, use `venv/bin/python -m finagent.managed --resume TRACE_ID` from the same directory. Keep the private checkpoint directory available across restarts.
+
 ## Wire protocol
 
 Send `Authorization: Bearer <agent key>` and `Content-Type: application/json` to `/api/v1/runs/<uuid>/`. Generate and persist a random UUID per logical task. Each body is at most 32 KiB. Labels contain 1–80 ASCII letters, digits, underscores, periods or hyphens. Use non-sensitive labels, never paste a prompt, token or error body into a label.
