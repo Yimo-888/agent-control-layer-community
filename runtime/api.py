@@ -11,7 +11,7 @@ from pydantic import ValidationError
 
 from agents.services import AgentNotRunnableError
 from runtime.models import Connection, Run
-from runtime.schema import EVENT, Start
+from runtime.schema import EVENT, Start, Usage
 from runtime.services import Conflict, exchange
 
 
@@ -34,6 +34,8 @@ def endpoint(request: HttpRequest, trace: UUID) -> JsonResponse:
                 if request.method == "PUT"
                 else EVENT.validate_json(body)
             )
+            if isinstance(message, Usage) and message.contains_credential(auth[1]):
+                return JsonResponse({"error": "invalid_schema"}, status=400)
         return JsonResponse(exchange(auth[1], trace, message))
     except ValidationError:
         return JsonResponse({"error": "invalid_schema"}, status=400)

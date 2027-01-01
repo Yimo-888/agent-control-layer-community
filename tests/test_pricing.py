@@ -351,7 +351,7 @@ def test_standard_prices_and_legacy_agent(
     assert client.post(settings, form | {"service_tier": "priority"}).status_code == 400
     assert client.post(settings, form).status_code == 302
     event = USAGE | {"model": models[1]}
-    call(client, path, "POST", event | {"service_tier": "standard"}, 400)
+    call(client, path, "POST", event | {"service_tier": False}, 400)
     assert call(client, path, "POST", event)["pricing_status"] == "unpriced"
     assert UsageEvent.objects.get().usd is None
     assert client.post(settings, form | {"service_tier": "standard"}).status_code == 302
@@ -362,6 +362,12 @@ def test_standard_prices_and_legacy_agent(
     saved = UsageEvent.objects.get(key="u2")
     assert saved.provider == "openai" and saved.price == ModelPrice.objects.get(model=models[1])
     assert saved.usd == Decimal("0.000600000000")
+    assert (
+        call(client, path, "POST", event | {"key": "u4", "service_tier": "priority"})[
+            "pricing_status"
+        ]
+        == "unpriced"
+    )
     assert b"standard tier, token cost only" in client.get(f"/runs/{saved.run_id}/").content
     assert (
         call(client, path, "POST", event | {"key": "u3", "model": models[1] + "x"})[

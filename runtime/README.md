@@ -29,7 +29,7 @@ Set **Agents → Connection → Default provider** for an agent that omits the p
 
 ### Context and cache rates
 
-Current usage reports contain only aggregate `inputs` and `outputs`. A price with a context tier or any duration-specific write rate always leaves these reports **unpriced**, including below the threshold and after free confirmation. The event still records the matched price ID and counts toward usage. Flat prices retain the previous behavior. See the [catalog review](../docs/pricing-coverage.md) for the distinction between imported rates and priced calls.
+Legacy usage reports contain only aggregate `inputs` and `outputs`. A price with a context tier or any duration-specific write rate always leaves these reports **unpriced**, including below the threshold and after free confirmation. The event still records the matched price ID and counts toward usage. Flat prices retain the previous behavior. See the [catalog review](../docs/pricing-coverage.md) for the distinction between imported rates and priced calls.
 
 For a tiered company override, enter the base rates and expand **Long context rates**. Entering any long rate enables the provider's threshold. Leave this section empty for flat-rate models. The calculator selects one set of rates per request. It never uses a short rate to fill a missing long rate.
 
@@ -42,9 +42,33 @@ Output never contributes to the threshold. Each token belongs to one category. W
 
 To support a new lifetime, register its canonical label in `runtime.costs.WRITE_DURATIONS` and its reviewed provider key in the importer's `WRITE_FIELDS`. The form, version comparison, calculator and audit use the same two maps. Adding a minute or hour duration requires no new columns.
 
-### Planned Part B usage reports
+<a id="planned-part-b-usage-reports"></a>
 
-The current wire format is unchanged. Part B will report **cache-write tokens by duration** in a single `cache_write_tokens` map. For example, `{"30m": 3000, "12h": 5001}` describes one mixed OpenAI request. Claude reports use the same map with `5m` and `1h`. Record unassigned writes under `unknown`. Any positive unknown count, unsupported duration or missing applicable price leaves the event unpriced.
+### Detailed usage reports
+
+POST one `usage` event per completed call to the [run endpoint](#wire-protocol). Keep `kind`, `key` and `ms`. Supply at least one model identifier. All new fields are optional. For example, a report can include two cache lifetimes in the same request.
+
+```json
+{
+  "kind": "usage", "key": "u1", "ms": 420,
+  "provider": "openai", "provider_request_id": "req_example",
+  "request_model": "example", "response_model": "example-2026-12-01",
+  "service_tier": "default", "occurred_at": "2026-12-31T12:00:00Z",
+  "uncached_input": 100, "cache_read": 40,
+  "cache_write_tokens": {"30m": 20, "12h": 10}, "output": 9,
+  "reported_cost_usd": "0.005"
+}
+```
+
+- The server selects `response_model`, then `request_model` if absent, then the legacy `model`. An unmatched response model stays unpriced. The selected identifier is preserved even when a dated alias supplies the price.
+- Report disjoint, nonnegative integer counts. The example adds 170 inputs and 9 outputs to the run. Include cached reads and writes once each. Include reasoning tokens already counted in output only once. Use zero for a known empty category and `{}` for no writes. The map accepts `5m`, `30m`, `1h`, `12h` and `unknown`. Put writes without a known duration under `unknown`.
+- A positive unknown write count, an incomplete breakdown or a missing rate for a used category leaves the event **unpriced** with a null cost. Known tokens and the call still count against budgets. The old `inputs` and `outputs` can accompany the breakdown. Totals must agree with complete counts and cover all known counts. Contradictions, unsupported keys and invalid values return 400.
+- A reported `service_tier` overrides the agent setting. OpenAI `default` means `standard`. Detailed usage requires standard service. Any other reported tier is unpriced. For compatibility, legacy aggregate reports without a reported tier can still use unrestricted flat prices when the agent setting is unknown.
+- Use an ISO 8601 timestamp with a UTC offset for `occurred_at`. The server accepts times from 24 hours before receipt through 5 minutes after receipt, inclusive. Outside that window it records server time and sets `occurred_at_adjusted` to true in the event, audit and reply. An omitted timestamp uses server time without a flag. The final timestamp selects both the price version and alias.
+- Agent keys always produce `usage_source=self_reported`. The optional `reported_cost_usd` is a nonnegative decimal with up to 12 fractional digits. The server saves it as `unverified_cost_usd`. Only the server calculation contributes to `usd` and `known_usd`. Never send secrets, prompts or response bodies. The server rejects extra fields, including a client-supplied source or `usd`.
+- With `provider_request_id`, PostgreSQL enforces uniqueness across the company and effective provider, including concurrent submissions. An identical report in the same run returns `replayed: true` even with a fresh event key. The original checkpoint, cost and audit entry stay intact. Changing any other reported data or using that ID in another run under the same company and provider returns 409 without a charge. Without an ID the existing per-run event key applies.
+
+#### OpenAI cache details
 
 [OpenAI's prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching) defines `30m` (default) and `12h` as minimum cache lifetimes. An entry can last longer. Individual breakpoints may override the request's `prompt_cache_options.ttl`. The older `prompt_cache_retention` setting describes a different policy.
 
@@ -66,6 +90,8 @@ Lookup tries the exact model first, then a single active alias for the same prov
 
 Back up the database before upgrading.
 
+Migration `0005` adds nullable usage counts, metadata and the conditional request ID constraint. Earlier charges and audit entries are unchanged. Reversing to `0004` stops before dropping any recorded details, including the server-assigned source on new legacy-format reports. Use a forward fix or restore a pre-upgrade backup if the guard fires.
+
 Reversing `0004` to `0003` stops before dropping any data if **any** alias, tiered price or duration-specific rate exists, including expired versions and zero rates. Use a forward fix or restore a pre-upgrade backup. With only Phase 1 data, reversal removes the empty additions and preserves existing records.
 
 Reversing `0003` with `python manage.py migrate runtime 0002` keeps prices, charges and unpriced counts. Reapplying it preserves existing price versions and conflict resolutions.
@@ -83,11 +109,11 @@ uv run --locked --env-file .env python manage.py import_model_prices /path/to/mo
 
 The command uses `litellm_provider` and the exact JSON key. It converts per-token prices to USD per million using decimals. Rates must fit six integer and six fractional digits per million. The importer recognizes the two context rules above and duration-specific writes from both providers. It skips unsupported pricing fields, conflicting nested copies, incomplete tiers and entries without token rates. It prints the reason and leaves the previous version in place for skipped or absent entries. Changes to rates or pricing scope create a shared version at import time. Repeating the same import leaves existing versions and company overrides intact.
 
-When only known optional charges are omitted, **Model prices** labels the result **standard tier, token cost only**. Expand the label to see the ignored field names. **Agents → Connection → Service tier** defaults to **Unknown** for new and existing agents. These rates leave calls unpriced until an admin selects **Standard** for that agent. Use Standard only if the agent uses standard service. Optional fees are excluded. This includes batch, flex, priority, fast mode, regional processing, FedRAMP and search. For OpenAI models with paired write rates the importer also separates [Ultrafast and background discounts](https://developers.openai.com/api/docs/pricing.md) and [Decisions API rates](https://developers.openai.com/api/docs/guides/decisions). Only scheduled changes confined to recognized Ultrafast rates may be excluded. Unknown fields or scheduled changes to base prices cause a skip.
+When only known optional charges are omitted, **Model prices** labels the result **standard tier, token cost only**. Expand the label to see the ignored field names. **Agents → Connection → Service tier** defaults to **Unknown** for new and existing agents. These rates require standard service, either reported on the call or configured by an admin when the call omits its tier. Use Standard only if the agent uses standard service. Optional fees are excluded. This includes batch, flex, priority, fast mode, regional processing, FedRAMP and search. For OpenAI models with paired write rates the importer also separates [Ultrafast and background discounts](https://developers.openai.com/api/docs/pricing.md) and [Decisions API rates](https://developers.openai.com/api/docs/guides/decisions). Only scheduled changes confined to recognized Ultrafast rates may be excluded. Unknown fields or scheduled changes to base prices cause a skip.
 
 If all supplied token rates are zero, calls stay unpriced until an admin verifies that the model is free and selects **Confirm free for this company**. Confirmation covers future calls for that company and price version only. The service tier requirement still applies. Earlier events keep their original status.
 
-The server uses receipt time for price and alias lookup. It cannot infer cache usage, provider fees or calls the connector never reports. The [offline comparison CLI](../evals/README.md) uses the same decimal arithmetic with its supplied flat rates.
+The server cannot infer cache usage, provider fees or calls the connector never reports. The [offline comparison CLI](../evals/README.md) uses the same decimal arithmetic with its supplied flat rates.
 
 ## Python example
 
@@ -139,7 +165,7 @@ Send `Authorization: Bearer <agent key>` and `Content-Type: application/json` to
 
 - PUT once with `{"goal":"catalog_lookup","environment":"prod","version":"v1"}`. Retry with identical context after transport failures.
 - GET returns status, agent ID, last accepted event key, pending review, feedback by event key, usage, estimated USD and remaining budgets. A checkpoint key is a cursor. The caller persists private model and tool state locally.
-- Usage accepts an optional `provider` label. Model identifiers also accept slashes and colons, up to 255 characters. A usage reply includes `pricing_status` (`priced` or `unpriced`). When any call lacks a required rate, `usd` is null. Check `unpriced_count` and `known_usd` for the known subtotal, which is null when all calls are unpriced.
+- [Usage](#detailed-usage-reports) accepts an optional `provider` label. Model identifiers and provider request IDs also accept slashes and colons, up to 255 characters. A usage reply includes `pricing_status` (`priced` or `unpriced`). When any call lacks a required rate, `usd` is null. Check `unpriced_count` and `known_usd` for the known subtotal, which is null when all calls are unpriced.
 - POST one event per step, in execution order. Serialize requests for each trace. Retry a lost response with exactly the same key and payload, including timing. The server stores a keyed fingerprint. A reused key with different data returns 409. A read permit can be replayed only while current and still permitted.
 
 | Action | POST body |
@@ -172,5 +198,4 @@ Run the [local checks](../CONTRIBUTING.md). The integration test in [test_connec
 
 ### Requirements for later phases
 
-- Phase 2 must bound the difference between `occurred_at` and server time to prevent backdating. Match `response_model` exactly or through an explicit alias. Never use fuzzy matching.
 - Phase 3 must charge late usage even after its reservation expires. Agents with direct provider access can bypass pre-call checks, so a spending budget cannot be a hard limit.

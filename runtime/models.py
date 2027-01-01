@@ -228,6 +228,9 @@ class ModelAlias(models.Model):
         return f"{self.provider} / {self.alias} → {self.target}"
 
 
+REQUEST_CONSTRAINT = "runtime_one_provider_request"
+
+
 class UsageEvent(models.Model):
     """One charged or explicitly unpriced model call, recorded alongside the audit entry."""
 
@@ -236,9 +239,20 @@ class UsageEvent(models.Model):
     key = models.CharField(max_length=80)
     provider = models.CharField(max_length=80, blank=True)
     model = models.CharField(max_length=255)
+    request_model = models.CharField(max_length=255, blank=True)
+    response_model = models.CharField(max_length=255, blank=True)
+    provider_request_id = models.CharField(max_length=255, blank=True)
+    service_tier = models.CharField(max_length=80, blank=True)
+    uncached_input = models.PositiveBigIntegerField(null=True)
+    cache_read = models.PositiveBigIntegerField(null=True)
+    cache_write_tokens = models.JSONField(null=True)
+    output = models.PositiveBigIntegerField(null=True)
     inputs = models.PositiveBigIntegerField()
     outputs = models.PositiveBigIntegerField()
     occurred_at = models.DateTimeField()
+    occurred_at_adjusted = models.BooleanField(default=False)
+    usage_source = models.CharField(max_length=32, blank=True)
+    unverified_cost_usd = models.DecimalField(max_digits=24, decimal_places=12, null=True)
     price = models.ForeignKey(ModelPrice, on_delete=models.PROTECT, null=True)
     usd = models.DecimalField(max_digits=24, decimal_places=12, null=True)
     pricing_status = models.CharField(max_length=10)
@@ -246,6 +260,11 @@ class UsageEvent(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=("run", "key"), name="runtime_one_usage"),
+            models.UniqueConstraint(
+                fields=("company", "provider", "provider_request_id"),
+                condition=~models.Q(provider_request_id=""),
+                name=REQUEST_CONSTRAINT,
+            ),
             models.CheckConstraint(
                 condition=models.Q(pricing_status="priced", usd__isnull=False, price__isnull=False)
                 | models.Q(pricing_status="unpriced", usd__isnull=True),

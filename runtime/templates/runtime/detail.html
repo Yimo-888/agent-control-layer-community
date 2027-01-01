@@ -36,7 +36,7 @@
 <article class="{{ event.action }} {% if event.fields.decision != 'allow' %}denied{% endif %}">
 <time>{{ event.at|date:"Y-m-d H:i:s T" }}</time> · <b>{% translate event.action %}</b>
 {% if event.actor %} · {% blocktranslate with actor=event.actor %}operator #{{ actor }}{% endblocktranslate %}{% endif %}
-{% if event.fields.service_tier %}<p>{% translate "standard tier, token cost only" %}</p>{% endif %}
+{% if event.fields.service_tier == "standard" %}<p>{% translate "standard tier, token cost only" %}</p>{% endif %}
 <div>{% for key, value in event.fields.items %}<span><small>{% translate key %}</small> <code>{% if key == "pricing_status" or key == "service_tier" %}{% translate value %}{% else %}{{ value|default_if_none:"—" }}{% endif %}</code></span>{% endfor %}</div>
 </article>
 {% endfor %}

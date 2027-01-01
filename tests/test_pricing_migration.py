@@ -1,5 +1,6 @@
 """Exercise the real upgrade from the original runtime tables on PostgreSQL."""
 
+import json
 from collections.abc import Mapping
 from decimal import Decimal
 from uuid import uuid4
@@ -9,6 +10,8 @@ from django.core.management import call_command
 from django.db import DatabaseError, connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import Client
+from django.utils import timezone
+from django.utils.crypto import salted_hmac
 
 from accounts.models import User
 from agents.models import Agent, Status
@@ -26,10 +29,8 @@ def test_unpriced_usage_alone_blocks_schema_rollback(agent: Agent, admin: User) 
     exchange(configure(agent, admin, "rotate"), run.trace, Usage.model_validate(USAGE))
     assert UsageEvent.objects.get().usd is None
     try:
-        with pytest.raises(
-            DatabaseError, match="Restore a pre-upgrade backup or apply a forward fix"
-        ):
-            call_command("migrate", "runtime", "0001", verbosity=0)
+        with pytest.raises(DatabaseError, match="Cannot reverse runtime 0005"):
+            call_command("migrate", "runtime", "0004", verbosity=0)
     finally:
         call_command("migrate", "runtime", verbosity=0)
     run.refresh_from_db()
@@ -119,26 +120,18 @@ def test_migrate_conflicting_rates_and_resolve(
     assert AuditEntry.objects.filter(action="legacy price resolved", actor=admin).count() == 1
     assert charge(second, admin, "missing").usd is None
 
-    # Compare the columns available on both sides of the 0003 reversal.
-    phase_one = (
-        MigrationExecutor(connection)
-        .loader.project_state([("runtime", "0003_migrate_policy_prices")])
-        .apps.get_model("runtime", "ModelPrice")
-    )
-
     def snapshot() -> tuple[list[Mapping[str, object]], ...]:
         return (
-            list(phase_one.objects.order_by("pk").values()),
+            list(ModelPrice.objects.order_by("pk").values()),
             list(UsageEvent.objects.order_by("pk").values()),
             list(Run.objects.order_by("pk").values()),
+            list(AuditEntry.objects.order_by("pk").values()),
         )
 
     charged = snapshot()
     try:
-        call_command("migrate", "runtime", "0002", verbosity=0)
-        assert snapshot() == charged
-        with pytest.raises(DatabaseError, match="Cannot reverse runtime 0002 while UsageEvent"):
-            call_command("migrate", "runtime", "0001", verbosity=0)
+        with pytest.raises(DatabaseError, match="Cannot reverse runtime 0005"):
+            call_command("migrate", "runtime", "0002", verbosity=0)
         assert snapshot() == charged
     finally:
         call_command("migrate", "runtime", verbosity=0)
@@ -154,33 +147,82 @@ def test_phase_one_costs_and_generic_write_survive_upgrade_and_downgrade(
     before = [("runtime", "0003_migrate_policy_prices")]
     old = MigrationExecutor(connection).loader.project_state(before).apps
     prices = old.get_model("runtime", "ModelPrice").objects
-    run = Run.objects.create(company=agent.company, agent=agent, trace=uuid4(), context={})
-    price = prices.create(
-        provider="test",
-        model="mock",
-        source="import",
-        input_price=1,
-        output_price=3,
-        cache_write_price=7,
-    )
-    exchange(
-        configure(agent, admin, "rotate"),
-        run.trace,
-        Usage.model_validate(USAGE | {"provider": "test"}),
-    )
-    assert UsageEvent.objects.get().usd == Decimal("0.0005")
+    events = old.get_model("runtime", "UsageEvent").objects
+    token = configure(agent, admin, "rotate")
+    payload = USAGE | {"provider": "test"}
+    amount = Decimal("0.0005")
 
     def snapshot() -> tuple[list[Mapping[str, object]], ...]:
         return (
             list(prices.order_by("pk").values()),
-            list(UsageEvent.objects.order_by("pk").values()),
+            list(events.order_by("pk").values()),
             list(AuditEntry.objects.order_by("pk").values()),
             list(Run.objects.order_by("pk").values()),
         )
 
-    saved = snapshot()
     try:
         call_command("migrate", "runtime", "0003", verbosity=0)
+        run = Run.objects.create(
+            company=agent.company,
+            agent=agent,
+            trace=uuid4(),
+            context={},
+            calls=1,
+            inputs=200,
+            outputs=100,
+            usd=amount,
+            checkpoint="u1",
+        )
+        price = prices.create(
+            provider="test",
+            model="mock",
+            source="import",
+            input_price=1,
+            output_price=3,
+            cache_write_price=7,
+        )
+        events.create(
+            company_id=agent.company_id,
+            run_id=run.pk,
+            key="u1",
+            provider="test",
+            model="mock",
+            inputs=200,
+            outputs=100,
+            occurred_at=timezone.now(),
+            usd=amount,
+            pricing_status="priced",
+            price_id=price.pk,
+        )
+        fingerprint = salted_hmac(
+            "runtime", json.dumps(payload, sort_keys=True), algorithm="sha256"
+        ).hexdigest()
+        AuditEntry.objects.create(
+            company=agent.company,
+            action="usage",
+            target_type="runtime.run",
+            target_id=run.pk,
+            target_label="old",
+            changes=payload
+            | dict(
+                decision="recorded",
+                fingerprint=fingerprint,
+                pricing_status="priced",
+                price_id=price.pk,
+                usd=str(amount),
+            ),
+        )
+        saved = snapshot()
+        call_command("migrate", "runtime", verbosity=0)
+        assert snapshot() == saved
+        event = UsageEvent.objects.get()
+        assert event.usage_source == "" and event.cache_write_tokens is None
+        assert exchange(token, run.trace, Usage.model_validate(payload))["replayed"]
+        assert snapshot() == saved
+        call_command("migrate", "runtime", "0002", verbosity=0)
+        assert snapshot() == saved
+        with pytest.raises(DatabaseError, match="Cannot reverse runtime 0002 while UsageEvent"):
+            call_command("migrate", "runtime", "0001", verbosity=0)
         assert snapshot() == saved
     finally:
         call_command("migrate", "runtime", verbosity=0)
@@ -205,8 +247,11 @@ def test_new_data_blocks_rollback_even_for_zero_prices(dimension: str) -> None:
     price.save()
     if dimension == "alias":
         ModelAlias.objects.create(provider="openai", alias="name", target="target")
-    with pytest.raises(DatabaseError, match="Cannot reverse runtime 0004"):
-        call_command("migrate", "runtime", "0003", verbosity=0)
+    try:
+        with pytest.raises(DatabaseError, match="Cannot reverse runtime 0004"):
+            call_command("migrate", "runtime", "0003", verbosity=0)
+    finally:
+        call_command("migrate", "runtime", verbosity=0)
     price.refresh_from_db()
     assert ModelAlias.objects.count() == int(dimension == "alias")
     assert price.needs_usage_details == (dimension != "alias")

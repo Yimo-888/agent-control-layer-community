@@ -4,15 +4,17 @@ import hashlib
 import json
 import re
 import secrets
+from datetime import UTC, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
+from psycopg.errors import UniqueViolation
 
 from accounts.models import Role, User
 from agents.models import Agent
@@ -20,7 +22,7 @@ from agents.services import runnable_agent
 from audit.models import AuditEntry
 from audit.services import record
 from runtime.costs import calculate_request_cost
-from runtime.models import Connection, Run, Ticket, UsageEvent
+from runtime.models import REQUEST_CONSTRAINT, Connection, ModelPrice, Run, Ticket, UsageEvent
 from runtime.pricing import price_for
 from runtime.schema import LABEL_PATTERN, CreateTicket, Policy, Progress, Read, Start, Usage
 
@@ -153,10 +155,25 @@ def exchange(secret: str, trace: UUID, message: Start | Message | None) -> Data:
 def _apply(run: Run, policy: Policy, event: Message, link: Connection) -> Data:
     # An idempotency key is bound to the entire request, even the discarded arguments.
     data = event.model_dump(mode="json", exclude_none=True)
+    previous = history(run).filter(changes__key=event.key).first()
+    if previous is None and isinstance(event, Usage) and event.provider_request_id:
+        existing = UsageEvent.objects.filter(
+            company_id=run.company_id,
+            provider=event.provider or link.default_provider,
+            provider_request_id=event.provider_request_id,
+        ).first()
+        if existing:
+            if existing.run_id != run.pk:
+                raise Conflict
+            # The transport key may differ. Compare every other reported field
+            # before resolving defaults, adjusting the clock or looking up prices.
+            previous = history(run).filter(changes__key=existing.key).first()
+            if previous is None:
+                raise Conflict
+            data["key"] = existing.key
     fingerprint = salted_hmac(
         "runtime", json.dumps(data, sort_keys=True), algorithm="sha256"
     ).hexdigest()
-    previous = history(run).filter(changes__key=event.key).first()
     if previous:
         if previous.changes["fingerprint"] != fingerprint:
             raise Conflict
@@ -209,51 +226,112 @@ def _reply(data: Data, *, replayed: bool) -> Data:
     reply = {"decision": data["decision"], "replayed": replayed}
     if "pricing_status" in data:
         reply["pricing_status"] = data["pricing_status"]
+    if data.get("occurred_at_adjusted"):
+        reply["occurred_at_adjusted"] = True
     return reply
 
 
+def _amount(run: Run, event: Usage, price: ModelPrice | None, tier: str) -> Decimal | None:
+    if price is None or event.output_total is None:
+        return None
+    # Before detailed reports, an unset connection tier allowed unrestricted flat cards.
+    legacy_tier = (
+        event.aggregate_only
+        and event.request_model is None
+        and event.response_model is None
+        and event.output is None
+        and event.service_tier is None
+        and not price.ignored_fields
+        and tier == Connection.ServiceTier.UNKNOWN
+    )
+    if tier != Connection.ServiceTier.STANDARD and not legacy_tier:
+        return None
+    if not event.complete_inputs and (not event.aggregate_only or price.needs_usage_details):
+        return None
+    if price.needs_free_confirmation:
+        if not price.confirmed_free_for.filter(pk=run.company_id).exists():
+            return None
+        if event.aggregate_only:
+            return Decimal(0)
+    return calculate_request_cost(
+        price,
+        uncached_input=event.uncached_input
+        if event.uncached_input is not None
+        else event.input_total,
+        output=event.output_total,
+        cache_read=event.cache_read or 0,
+        cache_write_tokens=event.cache_write_tokens or {},
+    )
+
+
 def _charge(run: Run, event: Usage, data: Data, link: Connection) -> None:
-    # Legacy reports have no call timestamp. Use the server clock once, after replay checks.
-    at = timezone.now()
+    now = timezone.now()
+    at = event.occurred_at or now
+    adjusted = not now - timedelta(hours=24) <= at <= now + timedelta(minutes=5)
+    at = now if adjusted else at.astimezone(UTC)
     provider = event.provider or link.default_provider
-    price = price_for(run, provider, event.model, at)
-    amount = None
-    if price and price.ignored_fields:
-        data["service_tier"] = link.service_tier
-    if (
-        price
-        and not price.needs_usage_details
-        and (not price.ignored_fields or link.service_tier == Connection.ServiceTier.STANDARD)
-    ):
-        if price.needs_free_confirmation:
-            if price.confirmed_free_for.filter(pk=run.company_id).exists():
-                amount = Decimal(0)
-        else:
-            amount = calculate_request_cost(
-                price,
-                uncached_input=event.inputs,
-                output=event.outputs,
-                cache_read=0,
-                cache_write_tokens={},
-            )
-    usage = UsageEvent.objects.create(
+    model = event.response_model or event.request_model or event.model
+    if model is None:
+        raise ValueError("Usage requires a model")
+    tier = event.service_tier or link.service_tier
+    if provider == "openai" and tier == "default":
+        data["reported_service_tier"] = tier
+        tier = Connection.ServiceTier.STANDARD
+
+    price = price_for(run, provider, model, at)
+    amount = _amount(run, event, price, tier)
+    usage = UsageEvent(
         run=run,
         company_id=run.company_id,
         key=event.key,
         provider=provider,
-        model=event.model,
-        inputs=event.inputs,
-        outputs=event.outputs,
+        model=model,
+        request_model=event.request_model or "",
+        response_model=event.response_model or "",
+        provider_request_id=event.provider_request_id or "",
+        service_tier=tier,
+        inputs=event.input_total,
+        outputs=event.output_total or 0,
+        uncached_input=event.uncached_input,
+        cache_read=event.cache_read,
+        cache_write_tokens=event.cache_write_tokens,
+        output=event.output,
         occurred_at=at,
+        occurred_at_adjusted=adjusted,
+        usage_source="self_reported",
+        unverified_cost_usd=event.reported_cost_usd,
         price=price,
         usd=amount,
         pricing_status="unpriced" if amount is None else "priced",
     )
-    data.update(pricing_status=usage.pricing_status, price_id=usage.price_id)
+    try:
+        usage.save(force_insert=True)
+    except IntegrityError as exc:
+        # The run lock serializes same-run retries. Different agents can still
+        # race for the same provider ID. Abort the entire losing transaction.
+        cause = exc.__cause__
+        if isinstance(cause, UniqueViolation) and cause.diag.constraint_name == REQUEST_CONSTRAINT:
+            raise Conflict from exc
+        raise
+
+    data.update(
+        pricing_status=usage.pricing_status,
+        price_id=usage.price_id,
+        model=model,
+        inputs=usage.inputs,
+        outputs=usage.outputs,
+        usage_source=usage.usage_source,
+    )
     if provider:
         data["provider"] = provider
-    run.inputs += event.inputs
-    run.outputs += event.outputs
+    if event.service_tier or (price and price.ignored_fields):
+        data["service_tier"] = tier
+    if event.occurred_at:
+        data.update(occurred_at=at.isoformat(), occurred_at_adjusted=adjusted)
+    if event.reported_cost_usd is not None:
+        data["unverified_cost_usd"] = data.pop("reported_cost_usd")
+    run.inputs += usage.inputs
+    run.outputs += usage.outputs
     run.calls += 1
     if amount is None:
         run.priced = False

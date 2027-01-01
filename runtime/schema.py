@@ -1,16 +1,20 @@
 """The wire format is closed. A tool contract describes flat, typed arguments."""
 
 from datetime import date
+from decimal import Decimal
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, TypeAdapter, model_validator
+
+from runtime.costs import WRITE_DURATIONS
 
 LABEL_PATTERN = r"^[a-zA-Z0-9_.-]{1,80}$"
 MODEL_PATTERN = r"^[a-zA-Z0-9_.:/-]{1,255}$"
 Label = Annotated[str, Field(pattern=LABEL_PATTERN)]
 ModelName = Annotated[str, Field(pattern=MODEL_PATTERN)]
 Count = Annotated[int, Field(ge=0, le=100_000_000)]
+ReportedCost = Annotated[Decimal, Field(ge=0, max_digits=24, decimal_places=12)]
 Rate = Annotated[str, Field(pattern=r"^[0-9]{1,6}(\.[0-9]{1,6})?$")]
 
 
@@ -125,14 +129,86 @@ class Read(Event):
 
 
 class Usage(Event):
-    """Report one completed model call."""
+    """One model call. Missing buckets remain distinct from explicit zeroes."""
 
     kind: Literal["usage"]
-    model: ModelName
-    provider: Label | None = None
-    inputs: Count
-    outputs: Count
     ms: Count
+    model: ModelName | None = None
+    inputs: Count | None = None
+    outputs: Count | None = None
+    provider: Label | None = None
+    request_model: ModelName | None = None
+    response_model: ModelName | None = None
+    provider_request_id: Annotated[str, Field(pattern=MODEL_PATTERN)] | None = None
+    service_tier: Label | None = None
+    uncached_input: Count | None = None
+    cache_read: Count | None = None
+    cache_write_tokens: dict[str, Count] | None = None
+    output: Count | None = None
+    occurred_at: AwareDatetime | None = None
+    reported_cost_usd: ReportedCost | None = None
+
+    def contains_credential(self, bearer: str) -> bool:
+        """Catch credentials accidentally copied into otherwise valid identifiers."""
+        return any(
+            bearer in value or value.startswith(("sk-proj-", "sk-ant-", "sk-svcacct-"))
+            for value in self.model_dump().values()
+            if isinstance(value, str)
+        )
+
+    @property
+    def input_total(self) -> int:
+        """Count each known input once, using the aggregate when supplied."""
+        return self.inputs if self.inputs is not None else self._bucket_sum()
+
+    def _bucket_sum(self) -> int:
+        return (
+            (self.uncached_input or 0)
+            + (self.cache_read or 0)
+            + sum((self.cache_write_tokens or {}).values())
+        )
+
+    @property
+    def output_total(self) -> int | None:
+        """Either spelling represents the entire output."""
+        return self.output if self.output is not None else self.outputs
+
+    @property
+    def complete_inputs(self) -> bool:
+        """An empty map explicitly reports no writes."""
+        return (
+            self.uncached_input is not None
+            and self.cache_read is not None
+            and self.cache_write_tokens is not None
+        )
+
+    @property
+    def aggregate_only(self) -> bool:
+        """Preserve the original input/output contract for flat prices."""
+        return (
+            self.inputs is not None
+            and self.output_total is not None
+            and self.uncached_input is None
+            and self.cache_read is None
+            and self.cache_write_tokens is None
+        )
+
+    @model_validator(mode="after")
+    def check_usage(self) -> "Usage":
+        """Reject contradictions without discarding incomplete observations."""
+        if not (self.response_model or self.request_model or self.model):
+            raise ValueError("missing model")
+        if (self.cache_write_tokens or {}).keys() - {*WRITE_DURATIONS, "unknown"}:
+            raise ValueError("unsupported cache duration")
+        if self.output is not None and self.outputs is not None and self.output != self.outputs:
+            raise ValueError("inconsistent output totals")
+        known = self._bucket_sum()
+        if known > 100_000_000 or (
+            self.inputs is not None
+            and (known > self.inputs or (self.complete_inputs and known != self.inputs))
+        ):
+            raise ValueError("inconsistent input totals")
+        return self
 
 
 class Progress(Event):
