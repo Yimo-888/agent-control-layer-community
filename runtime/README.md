@@ -242,6 +242,7 @@ See [the example agent](../examples/agent.py). The Python client retries transie
 
 Run the [local checks](../CONTRIBUTING.md). The integration test in [test_connector.py](../tests/test_connector.py) starts the agent in a second process after a human review and checks the resulting reads and token totals.
 
-### Requirements for later phases
+### Known limits
 
-- Phase 3 must charge late usage even after its reservation expires. Agents with direct provider access can bypass pre-call checks, so a spending budget cannot be a hard limit.
+- If a run has stopped, has finished or is waiting for review, the server rejects new usage reports with HTTP 409 and does not count them.
+- Agents with direct provider access can make calls this project cannot see.
