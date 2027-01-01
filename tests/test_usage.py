@@ -326,6 +326,37 @@ def test_legacy_scope_without_id(client: Client, agent: Agent, admin: User) -> N
     assert call(client, url, "POST", modern)["pricing_status"] == "unpriced"
 
 
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"request_model": "mock"},
+        {"response_model": "mock"},
+        {"provider_request_id": "req_1"},
+        {"service_tier": "standard"},
+        {"occurred_at": "2026-01-01T00:00:00Z"},
+        {"reported_cost_usd": "0"},
+        {"output": 100},
+        {"uncached_input": 200},
+        {"cache_read": 0},
+        {"cache_write_tokens": {}},
+    ],
+)
+def test_only_legacy_reports_get_flat_aggregate_pricing(
+    client: Client,
+    path: str,
+    extra: dict[str, Any],
+) -> None:
+    price = rate()
+    legacy = USAGE | {"provider": "test"}
+    original = call(client, path, "POST", legacy)
+    assert original["pricing_status"] == "priced" and Decimal(original["usd"]) == Decimal("0.0006")
+    result = call(client, path, "POST", legacy | extra | {"key": "u2"})
+    partial = UsageEvent.objects.get(key="u2")
+    assert partial.price == price and partial.usd is None
+    assert result["pricing_status"] == "unpriced" and result["known_usd"] == original["usd"]
+    assert (result["inputs"], result["outputs"]) == (400, 200)
+
+
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("case", ["retry", "changed", "other_agent"])
 def test_parallel_provider_retries(agent: Agent, admin: User, case: str) -> None:

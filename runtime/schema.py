@@ -184,13 +184,10 @@ class Usage(Event):
 
     @property
     def aggregate_only(self) -> bool:
-        """Preserve the original input/output contract for flat prices."""
+        """Only the pre-B1 wire format qualifies for aggregate pricing."""
+        legacy = {"kind", "key", "ms", "model", "provider", "inputs", "outputs"}
         return (
-            self.inputs is not None
-            and self.output_total is not None
-            and self.uncached_input is None
-            and self.cache_read is None
-            and self.cache_write_tokens is None
+            self.inputs is not None and self.outputs is not None and self.model_fields_set <= legacy
         )
 
     @model_validator(mode="after")

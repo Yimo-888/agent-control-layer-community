@@ -9,6 +9,7 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
+from django.test import Client
 from pytest_django.live_server_helper import LiveServer
 
 from accounts.models import User
@@ -25,6 +26,9 @@ from sdk.usage import (
     openai_responses,
 )
 from tests.test_context_pricing import ASTRA, CLAUDE, load
+from tests.test_pricing import rate
+from tests.test_runtime import call
+from tests.test_usage import start
 
 CALL: dict[str, Any] = dict(key="u1", request_model="requested", ms=153)
 AT = datetime(2026, 12, 31, 12, 0, tzinfo=UTC)
@@ -87,7 +91,7 @@ BUILD = {
     "messages": anthropic_messages,
 }
 BODIES = {"responses": RESPONSES, "chat": CHAT, "messages": MESSAGE}
-TOKENS = {"uncached_input", "cache_read", "cache_write_tokens", "output"}
+TOKENS = {"inputs", "uncached_input", "cache_read", "cache_write_tokens", "output"}
 
 
 def as_object(data: object) -> object:
@@ -144,7 +148,7 @@ def test_openai_unsplit_and_disagreeing_writes(split: dict[str, int] | None) -> 
     usage = RESPONSES["usage"] | {"input_tokens_details": details}
     result = openai_responses(RESPONSES | {"usage": usage}, **CALL)
     assert result["cache_write_tokens"] == {"unknown": 50}
-    assert result["uncached_input"] == 850
+    assert result["uncached_input"] == 850 and result["inputs"] == 1000
     chat = CHAT["usage"] | {
         "prompt_tokens_details": {"cached_tokens": 100, "cache_write_tokens": 50}
     }
@@ -172,7 +176,8 @@ def test_invalid_counts_are_omitted(bad: object) -> None:
         "output_tokens": bad,
     }
     result = openai_responses({"usage": usage}, **CALL)
-    assert result.keys() & TOKENS == {"cache_read"} and result["cache_read"] == 0
+    assert result.keys() & TOKENS == {"inputs", "cache_read"}
+    assert result["inputs"] == 100 and result["cache_read"] == 0
     msg = anthropic_messages(
         {
             "usage": {
@@ -188,7 +193,7 @@ def test_invalid_counts_are_omitted(bad: object) -> None:
     assert (msg["uncached_input"], msg["output"]) == (100, 0)
 
 
-def test_sdk_defaults_are_not_observations() -> None:
+def test_chat_defaults_only_apply_inside_prompt_details() -> None:
     details = SimpleNamespace(
         cached_tokens=100, cache_write_tokens=0, model_fields_set={"cached_tokens"}
     )
@@ -199,22 +204,46 @@ def test_sdk_defaults_are_not_observations() -> None:
         model_fields_set={"prompt_tokens", "prompt_tokens_details"},
     )
     result = openai_chat_completions(SimpleNamespace(usage=usage), **CALL)
-    assert result.keys() & TOKENS == {"cache_read"} and result["cache_read"] == 100
+    assert result["cache_read"] == 100 and result["cache_write_tokens"] == {}
+    assert result["uncached_input"] == 10 and "output" not in result
+
+
+@pytest.mark.parametrize(
+    "details,uncached,reads,writes",
+    [
+        ({}, 1000, 0, {}),
+        ({"cached_tokens": 5}, 995, 5, {}),
+        ({"cache_write_tokens": 2}, 998, 0, {"unknown": 2}),
+    ],
+)
+def test_chat_defaults_missing_cache_counters(
+    details: dict[str, int],
+    uncached: int,
+    reads: int,
+    writes: dict[str, int],
+) -> None:
+    usage = CHAT["usage"] | {"prompt_tokens_details": details}
+    result = openai_chat_completions({"usage": usage}, **CALL)
+    assert result["uncached_input"] == uncached and result["cache_read"] == reads
+    assert result["cache_write_tokens"] == writes
+    assert result["output"] == 90
+    response = RESPONSES["usage"] | {"input_tokens_details": details}
+    partial = openai_responses({"usage": response}, **CALL)
+    assert "uncached_input" not in partial and partial["inputs"] == 1000
 
 
 def test_incomplete_or_contradictory_openai_details() -> None:
-    for details in (None, {}, {"cached_tokens": 5}, {"cache_write_tokens": 0}):
-        usage = CHAT["usage"] | {"prompt_tokens_details": details}
-        result = openai_chat_completions({"usage": usage}, **CALL)
-        assert "uncached_input" not in result and result["output"] == 90
-        assert ("cache_write_tokens" in result) == (details == {"cache_write_tokens": 0})
+    for missing in (None, False, ["invalid"]):
+        chat = CHAT["usage"] | {"prompt_tokens_details": missing}
+        result = openai_chat_completions({"usage": chat}, **CALL)
+        assert result.keys() & TOKENS == {"inputs", "output"}
     usage = RESPONSES["usage"]
     for changes in (
         {"input_tokens_details": {"cached_tokens": 980, "cache_write_tokens": 30}},
         {"input_tokens_details": None},
     ):
         report = openai_responses({"usage": usage | changes}, **CALL)
-        assert report.keys() & TOKENS == {"output"}
+        assert report.keys() & TOKENS == {"inputs", "output"} and report["inputs"] == 1000
     result = openai_responses({"usage": usage | {"total_tokens": 1091}}, **CALL)
     assert not result.keys() & TOKENS
     bad = usage | {"output_tokens_details": {"reasoning_tokens": 91}}
@@ -222,6 +251,30 @@ def test_incomplete_or_contradictory_openai_details() -> None:
     details = usage["input_tokens_details"] | {"cache_write_tokens": 0}
     result = openai_responses({"usage": usage | {"input_tokens_details": details}}, **CALL)
     assert "cache_write_tokens" not in result and "uncached_input" not in result
+    assert result["inputs"] == 1000
+    invalid = {"input_tokens": -1, "output_tokens": 10}
+    assert "inputs" not in openai_responses({"usage": invalid}, **CALL)
+
+
+@pytest.mark.parametrize("api", ["chat", "responses"])
+def test_total_without_details_counts_against_budget_but_never_costs(
+    api: str,
+    client: Client,
+    agent: Agent,
+    admin: User,
+) -> None:
+    path = start(client, agent, admin)
+    price = rate(provider="openai", model="astra")
+    usage = {k: v for k, v in BODIES[api]["usage"].items() if not k.endswith("_details")}
+    report = BUILD[api](BODIES[api] | {"usage": usage}, **CALL, occurred_at=datetime.now(UTC))
+    assert report.keys() & TOKENS == {"inputs", "output"}
+    assert report["inputs"] == 1000
+    reply = call(client, path, "POST", report)
+    assert reply["remaining_tokens"] == 1_000_000 - 1090
+    assert reply["pricing_status"] == "unpriced" and reply["known_usd"] is None
+    saved = UsageEvent.objects.get()
+    assert saved.price == price and saved.usd is None and saved.inputs == 1000
+    assert call(client, path, "POST", report) == reply | {"replayed": True}
 
 
 def test_metadata_and_errors_are_safe(
@@ -253,22 +306,41 @@ def test_metadata_and_errors_are_safe(
     assert capsys.readouterr() == ("", "") and not caplog.records
 
 
-def test_responses_stream_uses_only_completed_response() -> None:
+@pytest.mark.parametrize("kind", ["response.completed", "response.incomplete", "response.failed"])
+def test_responses_stream_uses_terminal_usage_once(kind: str) -> None:
     stream = OpenAIResponsesStream()
     stream.feed({"type": "response.created", "response": RESPONSES})
     stream.feed({"type": "response.output_text.done", "text": SENSITIVE})
     assert stream.finish(**CALL) is None
-    final = as_object({"type": "response.completed", "response": RESPONSES})
+    final = as_object({"type": kind, "response": RESPONSES})
     stream.feed(final)
     stream.feed(final)
     assert stream.finish(**CALL) == openai_responses(RESPONSES, **CALL)
     assert stream.finish(**CALL) is None
-    for kind in ("response.incomplete", "response.failed", "response.completed"):
-        interrupted = OpenAIResponsesStream()
-        interrupted.feed(
-            {"type": kind, "response": OPENAI if kind == "response.completed" else RESPONSES}
-        )
-        assert interrupted.finish(**CALL) is None
+
+
+@pytest.mark.parametrize("kind", ["response.completed", "response.incomplete", "response.failed"])
+@pytest.mark.parametrize("usage", [None, {}])
+def test_responses_stream_without_usage(kind: str, usage: object) -> None:
+    stream = OpenAIResponsesStream()
+    stream.feed({"type": kind, "response": OPENAI | {"usage": usage}})
+    result = stream.finish(**CALL)
+    if kind == "response.incomplete":
+        assert result == openai_responses(OPENAI, **CALL)
+        assert not result.keys() & TOKENS
+    else:
+        assert result is None
+    assert stream.finish(**CALL) is None
+
+
+@pytest.mark.parametrize("kind", ["response.incomplete", "response.failed"])
+def test_responses_stream_preserves_partial_usage(kind: str) -> None:
+    stream = OpenAIResponsesStream()
+    body = OPENAI | {"usage": {"input_tokens": 25}}
+    stream.feed({"type": kind, "response": body})
+    report = stream.finish(**CALL)
+    assert report == openai_responses(body, **CALL)
+    assert report["inputs"] == 25 and "output" not in report
 
 
 def test_chat_stream_requires_final_usage_chunk() -> None:
@@ -288,6 +360,54 @@ START = {
 }
 DELTA = {"type": "message_delta", "usage": {"output_tokens": 12}}
 STOP = {"type": "message_stop"}
+
+
+@pytest.mark.parametrize("source", ["message", "message_start", "message_delta"])
+@pytest.mark.parametrize(
+    "speed,geo,tier",
+    [
+        ("standard", "global", "standard"),
+        ("fast", "global", "fast"),
+        ("standard", "us", "us"),
+        ("fast", "us", "fast"),
+    ],
+)
+def test_anthropic_pricing_modifiers(
+    client: Client,
+    agent: Agent,
+    admin: User,
+    tmp_path: Path,
+    source: str,
+    speed: str,
+    geo: str,
+    tier: str,
+) -> None:
+    path = start(client, agent, admin)
+    assert "Imported 1" in load(tmp_path, {"haiku": CLAUDE})
+    modifiers = {"speed": speed, "inference_geo": geo}
+    message = MESSAGE | {"usage": MESSAGE["usage"] | modifiers}
+    report: dict[str, Any] | None
+    if source == "message":
+        report = anthropic_messages(as_object(message), **CALL)
+    else:
+        stream = AnthropicMessagesStream()
+        stream.feed(
+            {"type": "message_start", "message": message} if source == "message_start" else START
+        )
+        delta = {"output_tokens": 90, "service_tier": "standard"}
+        if source == "message_delta":
+            delta.update(modifiers)
+        stream.feed(as_object({"type": "message_delta", "usage": delta}))
+        stream.feed(STOP)
+        report = stream.finish(**CALL)
+    assert report and report["service_tier"] == tier
+    reply = call(client, path, "POST", report)
+    event = UsageEvent.objects.get()
+    assert event.service_tier == tier and event.price is not None
+    if tier == "standard":
+        assert reply["pricing_status"] == "priced" and event.usd == Decimal("0.0001395")
+    else:
+        assert reply["pricing_status"] == "unpriced" and event.usd is None
 
 
 def test_anthropic_stream_replaces_cumulative_counts() -> None:

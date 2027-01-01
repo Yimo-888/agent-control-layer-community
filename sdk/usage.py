@@ -17,16 +17,16 @@ class _Call(TypedDict):
     occurred_at: NotRequired[datetime]
 
 
-def _get(obj: object, name: str) -> object:
+def _get(obj: object, name: str, default: object = None) -> object:
     # Never serialize an SDK object or expose errors raised by its accessors.
     with suppress(Exception):
         if isinstance(obj, dict):
-            return obj.get(name)
+            return obj.get(name, default)
         # SDK models can expose a default for a field absent from the response.
         supplied = getattr(obj, "model_fields_set", None)
         if isinstance(supplied, (set, frozenset)) and name not in supplied:
-            return None
-        return getattr(obj, name, None)
+            return default
+        return getattr(obj, name, default)
     raise ValueError("Cannot read provider usage metadata")
 
 
@@ -125,11 +125,20 @@ def _openai(response: object, *, chat: bool) -> dict[str, Any]:
         fields["output"] = output
 
     details = _get(usage, input_name + "_details")
-    reads = _count(_get(details, "cached_tokens"))
-    written = _count(_get(details, "cache_write_tokens"))
+    # Only Chat defines defaults for omitted counters inside a supplied object.
+    if isinstance(details, (str, int, float, list)):
+        details = None
+    default = 0 if chat and details is not None else None
+    reads = _count(_get(details, "cached_tokens", default))
+    written = _count(_get(details, "cache_write_tokens", default))
     split = None if chat else _get(details, "cache_write_tokens_details")
     writes = _writes(written, split, _OPENAI_SPLIT)
     cached = (reads or 0) + (written or 0)
+    if inputs is not None and (
+        reads is None or writes is None or "unknown" in writes or cached > inputs
+    ):
+        # Keep the total for limits even when it cannot be priced.
+        fields["inputs"] = inputs
     if cached > (inputs if inputs is not None else _MAX_COUNT):
         return fields
     if reads is not None:
@@ -155,7 +164,13 @@ def _anthropic_usage(fields: dict[str, Any], usage: object) -> None:
             if (count := _count(value)) is not None:
                 fields[target] = count
     tier = _get(usage, "service_tier")
-    if tier is not None:
+    # Later deltas can repeat the standard tier without the pricing modifiers.
+    previous_tier = fields.get("service_tier")
+    if _get(usage, "speed") == "fast" or previous_tier == "fast":
+        fields["service_tier"] = "fast"
+    elif _get(usage, "inference_geo") == "us" or previous_tier == "us":
+        fields["service_tier"] = "us"
+    elif tier is not None:
         fields["service_tier"] = _identifier(tier, _LABEL)
     creation = _get(usage, "cache_creation_input_tokens")
     if creation is not None:
@@ -194,10 +209,13 @@ class _Stream:
         self._fields: dict[str, Any] = {}
         self._done = False
         self._finished = False
+        self._allow_partial = False
 
     def finish(self, **call: Unpack[_Call]) -> dict[str, Any] | None:
         """Return at most one report. Call once after the event loop exits normally."""
-        if self._finished or not self._done or "output" not in self._fields:
+        if self._finished or not self._done:
+            return None
+        if not self._allow_partial and "output" not in self._fields:
             return None
         event = _report(self._fields, call)
         self._finished = True
@@ -205,13 +223,21 @@ class _Stream:
 
 
 class OpenAIResponsesStream(_Stream):
-    """Collect the response.completed event for one Responses call."""
+    """Collect the first terminal event for one Responses call."""
 
     def feed(self, event: object) -> None:
         """Observe a raw Responses event without retaining its output."""
-        if not self._done and _get(event, "type") == "response.completed":
-            self._fields = _openai(_get(event, "response"), chat=False)
-            self._done = True
+        if self._done:
+            return
+        kind = _get(event, "type")
+        if kind not in ("response.completed", "response.incomplete", "response.failed"):
+            return
+        self._done = True
+        response = _get(event, "response")
+        if kind == "response.failed" and not _get(response, "usage"):
+            return
+        self._allow_partial = kind != "response.completed"
+        self._fields = _openai(response, chat=False)
 
 
 class OpenAIChatStream(_Stream):
