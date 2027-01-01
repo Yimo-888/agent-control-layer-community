@@ -78,6 +78,8 @@ flowchart LR
 
 [Create a company](docs/operations.md), register an agent and set its tool policy. Start with the [Python example](runtime/README.md#python-example) or use any HTTP client with the [API guide](runtime/README.md#wire-protocol).
 
+The [Python usage helpers](runtime/README.md#python-usage-helpers) turn finished OpenAI Responses, Chat Completions and Anthropic Messages calls into replayable JSON events. They also support streaming and require only the standard library.
+
 ## Deployment boundary
 
 The platform sees events sent by a connector. It cannot observe unreported actions, revoke an in-flight request or sandbox an agent. Enforce access at the tool dispatcher, keep write credentials away from the model, and persist private agent state on the agent host. Model usage is self-reported. Human feedback guides the current run and does not retrain a model.

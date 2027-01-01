@@ -126,9 +126,8 @@ from uuid import UUID
 from sdk.client import Control
 
 # Persist TRACE_ID once per task in your own job store.
-control = Control(
-    os.environ["CONTROL_URL"], os.environ["CONTROL_TOKEN"], UUID(os.environ["TRACE_ID"])
-)
+trace_id = UUID(os.environ["TRACE_ID"])
+control = Control(os.environ["CONTROL_URL"], os.environ["CONTROL_TOKEN"], trace_id)
 state = control.start("catalog_lookup", "v1", "dev")
 if state["status"] == "running" and not state["checkpoint"]:
     if control.authorize("read_1", "catalog", {"item": 42}):
@@ -136,6 +135,51 @@ if state["status"] == "running" and not state["checkpoint"]:
 ```
 
 This example checks permission before the first read. The [restartable agent](../examples/agent.py) shows how to report a blocked step, retrieve feedback and request a fresh authorization.
+
+### Python usage helpers
+
+Use [`sdk.usage`](../sdk/usage.py) with provider SDK objects or dictionaries. Each helper returns a complete [usage event](#detailed-usage-reports) for `Control.event(**report)`. It only reads identifiers, timing, tier and usage counters. Keep prompts, generated content, headers and provider credentials out of the event and its identifiers.
+
+| API and official fields | Finished response helper | Stream collector |
+|---|---|---|
+| [OpenAI Responses](https://developers.openai.com/api/reference/resources/responses/methods/retrieve/) | `openai_responses` | `OpenAIResponsesStream` |
+| [OpenAI Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/retrieve) | `openai_chat_completions` | `OpenAIChatStream` |
+| [Anthropic Messages](https://platform.claude.com/docs/en/api/messages/create) | `anthropic_messages` | `AnthropicMessagesStream` |
+
+Pass the original request model and measured latency in whole milliseconds. The helper takes `provider_request_id` from the response body’s `id`, `response_model` from `model`, and the reported tier from OpenAI’s `service_tier` or Anthropic’s `usage.service_tier`. Pass a timezone-aware `datetime` as `occurred_at` to use your recorded call time. Otherwise the helper uses OpenAI’s `created_at` (Responses) or `created` (Chat), falling back to the current UTC time when building the event, including for Anthropic.
+
+For example, given a finished Responses object named `response` and the `control` client above, **save the JSON before sending it**. Use the same trace and saved event on retry. Keep a distinct event key and private storage location per call.
+
+```python
+import json
+from pathlib import Path
+from sdk.usage import openai_responses
+
+report = openai_responses(response, key="u1", request_model=requested_model, ms=elapsed_ms)
+path = Path(f"{trace_id}-u1.json")
+with path.open("x", encoding="utf-8") as saved:
+    json.dump(report, saved, allow_nan=False)
+
+# On retry, load the existing file and repeat only this step.
+result = control.event(**json.loads(path.read_text(encoding="utf-8")))
+```
+
+For streaming, create one collector per request. Feed the raw provider events in order while your application processes the stream. Call `finish` after normal iteration and persist its result as above. It returns `None` if final usage is missing or a report has already been returned. An interrupted stream must never be recorded as a completed call.
+
+```python
+from sdk.usage import AnthropicMessagesStream
+
+collector = AnthropicMessagesStream()
+for event in stream:
+    collector.feed(event)
+report = collector.finish(key="u2", request_model=requested_model, ms=elapsed_ms)
+```
+
+- [Responses streaming](https://developers.openai.com/api/reference/resources/responses/streaming-events) uses the response inside `response.completed`. [Chat streaming](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/) requires `stream_options={"include_usage": True}`. Its final usage chunk has empty `choices`.
+- [Anthropic streaming](https://platform.claude.com/docs/en/build-with-claude/streaming) uses input and cache details from `message_start.message.usage`, updates them when reported, and takes cumulative output from the final `message_delta.usage`. Completion requires `message_stop`.
+- The OpenAI helpers subtract `cached_tokens` and `cache_write_tokens` once from `input_tokens` (Responses) or `prompt_tokens` (Chat), using the corresponding `*_tokens_details`. See [OpenAI cache details](#openai-cache-details) for the Responses split. Chat exposes a write total without a documented duration split. Use `output_tokens` or `completion_tokens` as reported. [Reasoning tokens](https://developers.openai.com/api/docs/guides/reasoning) are already included.
+- [Anthropic cache accounting](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) reports uncached `input_tokens` separately from `cache_read_input_tokens` and `cache_creation_input_tokens`. The split comes from `cache_creation.ephemeral_5m_input_tokens` and `cache_creation.ephemeral_1h_input_tokens`. The helper takes `output_tokens` directly.
+- Missing or contradictory counts stay absent. An explicit zero write total permits an empty map. A positive total with an absent, partial or inconsistent split goes entirely under `unknown`. A finished response with no usage produces a metadata-only event. The server records incomplete reports as unpriced.
 
 ## Financial Research Agent
 
