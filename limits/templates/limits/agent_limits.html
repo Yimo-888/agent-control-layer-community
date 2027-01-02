@@ -7,6 +7,7 @@
 
 <h2>{% translate "Limits by level" %}</h2>
 <p>{% translate "The most specific limit that is set wins. Levels without a limit inherit the one above." %}</p>
+<div class="table-wrap" role="region" tabindex="0" aria-label="{% translate 'Limits by level' %}">
 <table>
   <tr><th>{% translate "Level" %}</th><th>{% translate "Name" %}</th><th>{% translate "Limit (USD)" %}</th><th>{% translate "Status" %}</th></tr>
   {% for level, holder in rows %}
@@ -18,6 +19,7 @@
   </tr>
   {% endfor %}
 </table>
+</div>
 
 <h2>{% translate "Edit limit" %}</h2>
 <form method="post">

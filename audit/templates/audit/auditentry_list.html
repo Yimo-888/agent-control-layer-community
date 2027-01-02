@@ -2,6 +2,7 @@
 {% load i18n %}
 {% block content %}
 <h1>{% translate "Audit log" %}</h1>
+<div class="table-wrap" role="region" tabindex="0" aria-label="{% translate 'Audit log' %}">
 <table>
   <tr><th>{% translate "When (UTC)" %}</th><th>{% translate "Who" %}</th><th>{% translate "Action" %}</th><th>{% translate "What" %}</th><th>{% translate "Changes" %}</th></tr>
   {% for entry in object_list %}
@@ -16,6 +17,7 @@
   <tr><td colspan="5">{% translate "Nothing recorded yet." %}</td></tr>
   {% endfor %}
 </table>
+</div>
 {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">{% translate "Newer" %}</a>{% endif %}
 {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">{% translate "Older" %}</a>{% endif %}
 {% endblock %}

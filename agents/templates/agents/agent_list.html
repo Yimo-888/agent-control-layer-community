@@ -2,6 +2,7 @@
 {% load i18n %}
 {% block content %}
 <h1>{% translate "Agents" %}</h1>
+<div class="table-wrap" role="region" tabindex="0" aria-label="{% translate 'Agents' %}">
 <table>
   <tr><th>{% translate "Name" %}</th><th>{% translate "Team" %}</th><th>{% translate "Status" %}</th><th></th></tr>
   {% for agent in object_list %}
@@ -23,5 +24,6 @@
   <tr><td colspan="4">{% translate "No agents yet." %}</td></tr>
   {% endfor %}
 </table>
+</div>
 {% if view.can_edit %}<a href="{% url 'agent-add' %}">{% translate "Add agent" %}</a>{% endif %}
 {% endblock %}

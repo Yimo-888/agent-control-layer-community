@@ -25,6 +25,7 @@ from accounts.models import User
 from accounts.views import CompanyMixin
 from agents.models import Agent
 from agents.services import AgentNotRunnableError
+from runtime.dashboard import dashboard
 from runtime.forms import PriceForm
 from runtime.models import Connection, ModelPrice, Run
 from runtime.pricing import LEGACY, add_price, confirm_free, conflicts, resolve_conflict
@@ -146,6 +147,15 @@ class Prices(CompanyMixin, View):
             },
             status=status,
         )
+
+
+@method_decorator(never_cache, name="dispatch")
+class Dashboard(CompanyMixin, View):
+    """Show current activity to the same company admins as the run list."""
+
+    def get(self, request: HttpRequest) -> HttpResponse:
+        """Render a read-only snapshot."""
+        return render(request, "runtime/dashboard.html", dashboard(self.company))
 
 
 @method_decorator(never_cache, name="dispatch")

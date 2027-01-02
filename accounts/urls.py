@@ -1,12 +1,12 @@
 """Routes for login, logout, teams and members."""
 
-from django.contrib.auth.views import LoginView, LogoutView
+from django.contrib.auth.views import LogoutView
 from django.urls import path
 
 from accounts import views
 
 urlpatterns = [
-    path("login/", LoginView.as_view(), name="login"),
+    path("login/", views.Login.as_view(), name="login"),
     path("logout/", LogoutView.as_view(), name="logout"),
     path("teams/", views.TeamList.as_view(), name="team-list"),
     path("teams/add/", views.TeamCreate.as_view(), name="team-add"),

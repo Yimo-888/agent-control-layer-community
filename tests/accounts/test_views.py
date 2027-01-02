@@ -17,13 +17,25 @@ def page(request: pytest.FixtureRequest, team: Team, admin: User) -> str:
     return path.format(team=team.pk, member=admin.pk)
 
 
-def test_login_with_the_right_password_opens_the_team_list(client: Client, admin: User) -> None:
+@pytest.mark.parametrize(
+    ("role", "destination"),
+    [(Role.ADMIN, "/dashboard/"), (Role.APPROVER, "/teams/"), (Role.VIEWER, "/teams/")],
+)
+def test_login_landing_page(client: Client, company: Company, role: Role, destination: str) -> None:
+    user = make_user(company, role)
+    user.set_password(PHRASE)
+    user.save()
+    response = client.post("/login/", {"username": user.username, "password": PHRASE})
+    assert response.status_code == 302
+    assert response.headers["Location"] == destination
+    assert client.get(destination).status_code == 200
+
+
+def test_login_preserves_requested_run_list(client: Client, admin: User) -> None:
     admin.set_password(PHRASE)
     admin.save()
-    response = client.post("/login/", {"username": admin.username, "password": PHRASE})
-    assert response.status_code == 302
-    assert response.headers["Location"] == "/teams/"
-    assert client.get("/teams/").status_code == 200
+    response = client.post("/login/?next=/runs/", {"username": admin.username, "password": PHRASE})
+    assert response.headers["Location"] == "/runs/"
 
 
 def test_login_with_a_wrong_password_is_refused(client: Client, admin: User) -> None:

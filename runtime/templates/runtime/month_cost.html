@@ -1,0 +1,10 @@
+{% load i18n %}
+{% if cost.display %}
+  <strong>{{ cost.display }}</strong>
+  {% if cost.unpriced %}<small>{% translate "Known subtotal" %}</small>{% endif %}
+{% elif cost.unpriced %}
+  <strong>{% translate "Unpriced" %}</strong>
+{% else %}
+  <strong class="muted">{% translate "No calls" %}</strong>
+{% endif %}
+{% if cost.unpriced %}<small class="warning">{% blocktranslate with count=cost.unpriced %}Unpriced calls: {{ count }}{% endblocktranslate %}</small>{% endif %}

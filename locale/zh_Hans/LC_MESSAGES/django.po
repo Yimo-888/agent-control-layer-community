@@ -73,6 +73,9 @@ msgstr "智能体"
 msgid "All runs"
 msgstr "全部任务"
 
+msgid "All times are UTC. Monthly costs use the call time and exclude unpriced calls."
+msgstr "所有时间均为 UTC。本月费用按调用时间统计，不含未计价的调用。"
+
 msgid "Amount"
 msgstr "金额"
 
@@ -148,6 +151,9 @@ msgstr "连接设置"
 msgid "Copy the key now. Store it in the connector's secret manager."
 msgstr "请立即复制密钥，并存入连接器的密钥管理器。"
 
+msgid "Cost this month"
+msgstr "本月费用"
+
 msgid "Cost unavailable"
 msgstr "暂无费用信息"
 
@@ -157,6 +163,9 @@ msgstr "为 %(reference)s 创建内部工单，类别为%(category)s"
 
 msgid "Create ticket"
 msgstr "创建工单"
+
+msgid "Dashboard"
+msgstr "概览"
 
 msgid "Default provider"
 msgstr "默认提供商"
@@ -190,11 +199,17 @@ msgstr "请至少填写一项单价。"
 msgid "Est. $%(amount)s"
 msgstr "预计费用 $%(amount)s"
 
+msgid "Every 15 seconds"
+msgstr "每 15 秒更新"
+
 msgid "Example policy"
 msgstr "示例策略"
 
 msgid "Expected one result per case, with the same IDs"
 msgstr "每个用例应有一条结果，且两组用例 ID 必须一致"
+
+msgid "Failed or stopped"
+msgstr "失败或已停止"
 
 msgid "Find a provider or model"
 msgstr "查找提供商或模型"
@@ -207,6 +222,9 @@ msgstr "查找任务"
 
 msgid "For example x.myshopify.com"
 msgstr "例如 x.myshopify.com"
+
+msgid "Goal"
+msgstr "目标"
 
 msgid "Guidance to the connector · omit credentials and private data"
 msgstr "给连接器的指引 · 请勿填写凭据或隐私数据"
@@ -240,6 +258,9 @@ msgstr "生成密钥"
 msgid "Key active"
 msgstr "密钥有效"
 
+msgid "Known subtotal"
+msgstr "已计价小计"
+
 #, python-format
 msgid "Known subtotal: $%(amount)s"
 msgstr "已计价小计：$%(amount)s"
@@ -247,14 +268,26 @@ msgstr "已计价小计：$%(amount)s"
 msgid "Language"
 msgstr "语言"
 
+msgid "Last 7 days"
+msgstr "过去 7 天"
+
+msgid "Last activity"
+msgstr "最近活动"
+
 msgid "Later"
 msgstr "下一页"
+
+msgid "Latest runs"
+msgstr "最近任务"
 
 msgid "Leave a rate blank if unknown. An empty start means now. An empty end means no expiry. A new version ends the previous company rate at its start."
 msgstr "未知单价请留空。生效时间留空表示立即生效，失效时间留空表示长期有效。新版本生效时，原公司单价失效。"
 
 msgid "Leave the amount empty to remove the limit."
 msgstr "留空可移除该限额。"
+
+msgid "Less than a minute"
+msgstr "不到 1 分钟"
 
 msgid "Level"
 msgstr "层级"
@@ -290,6 +323,12 @@ msgstr "长上下文输出"
 msgid "Long context rates"
 msgstr "长上下文单价"
 
+msgid "Main navigation"
+msgstr "主导航"
+
+msgid "Manage agents"
+msgstr "管理智能体"
+
 msgid "Manage connections"
 msgstr "管理连接"
 
@@ -298,6 +337,9 @@ msgstr "请在连接器日志中核对追踪 ID 和步骤 ID。确认修复后�
 
 msgid "Members"
 msgstr "成员"
+
+msgid "Menu"
+msgstr "菜单"
 
 msgid "Model"
 msgstr "模型"
@@ -320,6 +362,9 @@ msgstr "较新记录"
 msgid "No agents yet."
 msgstr "还没有智能体。"
 
+msgid "No calls"
+msgstr "暂无调用"
+
 msgid "No context rule for this provider."
 msgstr "此提供商没有适用的上下文计价规则。"
 
@@ -341,8 +386,17 @@ msgstr "没有匹配的价格。"
 msgid "No order is waiting for approval."
 msgstr "暂无待审批订单。"
 
+msgid "No recent update"
+msgstr "近期无更新"
+
 msgid "No runs in this view."
 msgstr "当前视图中没有任务。"
+
+msgid "No runs need a decision right now."
+msgstr "目前没有需要人工处理的任务。"
+
+msgid "No runs yet"
+msgstr "暂无任务"
 
 msgid "No teams yet."
 msgstr "还没有团队。"
@@ -355,6 +409,9 @@ msgstr "暂无记录。"
 
 msgid "Older"
 msgstr "较早记录"
+
+msgid "Oldest first"
+msgstr "等待最久的排在前面"
 
 msgid "Only listed reads are allowed. Tickets need administrator approval."
 msgstr "只允许清单中的读取操作。创建工单需要管理员批准。"
@@ -391,6 +448,9 @@ msgstr "密码"
 
 msgid "Pause"
 msgstr "暂停"
+
+msgid "Pause updates"
+msgstr "暂停更新"
 
 msgid "Paused"
 msgstr "已暂停"
@@ -431,8 +491,17 @@ msgstr "恢复继承"
 msgid "Resume"
 msgstr "恢复运行"
 
+msgid "Resume updates"
+msgstr "恢复更新"
+
 msgid "Retry after fix"
 msgstr "修复后重试"
+
+msgid "Return to the form, refresh the page and try again."
+msgstr "请返回表单页面，刷新后再试。"
+
+msgid "Review"
+msgstr "处理"
 
 msgid "Revoke key"
 msgstr "吊销密钥"
@@ -440,8 +509,17 @@ msgstr "吊销密钥"
 msgid "Role"
 msgstr "角色"
 
+msgid "Running"
+msgstr "运行中"
+
 msgid "Runs"
 msgstr "任务"
+
+msgid "Runs in 7 days"
+msgstr "近 7 天任务数"
+
+msgid "Runs will appear here when an agent starts a task."
+msgstr "智能体开始执行任务后，任务将显示在这里。"
 
 msgid "Save"
 msgstr "保存"
@@ -464,8 +542,14 @@ msgstr "服务等级"
 msgid "Set on the agent itself."
 msgstr "限额由智能体自身设置。"
 
+msgid "Settings"
+msgstr "设置"
+
 msgid "Shared"
 msgstr "共享"
+
+msgid "Skip to content"
+msgstr "跳至主要内容"
 
 msgid "Standard"
 msgstr "标准"
@@ -475,6 +559,12 @@ msgstr "状态"
 
 msgid "Stop task"
 msgstr "停止任务"
+
+msgid "Success rate"
+msgstr "成功率"
+
+msgid "Success rate counts finished runs started in the last 7 days. Stopped runs count as unsuccessful."
+msgstr "成功率仅统计过去 7 天内发起且已结束的任务。已停止的任务计入未成功的任务。"
 
 msgid "Supply two nonnegative USD prices per million tokens"
 msgstr "请提供两个非负的每百万 token 美元单价"
@@ -505,6 +595,9 @@ msgstr "优先使用最具体的限额，未设置时继承上一级的值。"
 msgid "The pending step or permission changed. Reload the run."
 msgstr "待处理步骤或权限已变更，请重新加载任务。"
 
+msgid "The server could not read this request. Check the address and try again."
+msgstr "服务器无法读取此请求。请检查地址后重试。"
+
 msgid "The team must belong to the same company."
 msgstr "团队必须属于同一家公司。"
 
@@ -526,6 +619,9 @@ msgstr "单价以每百万 token 的美元价格表示。公司单价优先于�
 msgid "Unknown"
 msgstr "未知"
 
+msgid "Unpriced"
+msgstr "未计价"
+
 #, python-format
 msgid "Unpriced calls: %(count)s"
 msgstr "未计价的调用次数：%(count)s"
@@ -538,6 +634,12 @@ msgstr "确认免费前暂不计价"
 
 msgid "Unreadable"
 msgstr "无法读取"
+
+msgid "Update failed. Retrying…"
+msgstr "更新失败，正在重试…"
+
+msgid "Updated"
+msgstr "更新时间"
 
 msgid "Usage and outcomes reported by connector"
 msgstr "用量和结果由连接器上报"
@@ -566,8 +668,14 @@ msgstr "查看任务"
 msgid "Viewer"
 msgstr "查看者"
 
+msgid "Waiting"
+msgstr "等待处理"
+
 msgid "Waiting since (UTC)"
 msgstr "开始等待时间（UTC）"
+
+msgid "Waiting time"
+msgstr "等待时长"
 
 msgid "What"
 msgstr "对象"

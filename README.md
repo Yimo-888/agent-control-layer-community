@@ -44,6 +44,7 @@ The demo binds to loopback on ports 8000, 15432 and 16379. Use a clean checkout 
 
 | What you can do | Where to look |
 | --- | --- |
+| Find runs that need review and track agent activity and monthly costs | [Dashboard](runtime/README.md#dashboard) |
 | Register agents, manage keys and set rules for each tool | [Agents](agents/README.md) · [Tool policy](runtime/README.md#policy) |
 | Review blocked tasks, resume a run or approve an internal ticket | [Runtime](runtime/README.md) · [Example agent](examples/agent.py) |
 | Inspect the timeline, estimated costs and results across test cases | [Audit](audit/README.md) · [Evaluations](evals/README.md) |
@@ -58,7 +59,7 @@ Local test run on 2027-01-01 · **782 tests passed** · **95.61% coverage** · [
 | --- | --- | --- |
 | A retry could count usage twice | [Check the event key and request fingerprint](runtime/services.py#L155-L185) before counting. | Retries must keep the same key and data. [Test](tests/test_runtime.py#L117-L124) |
 | Two people approve the same step | [Lock the task and recheck the pending step](runtime/services.py#L357-L370). | The second reviewer must reload. [Test](tests/test_runtime.py#L203-L225) |
-| One company could see another's data | [Filter queries by the signed-in user's company](accounts/views.py#L21-L43). | Each new view needs the same check. [Test](tests/accounts/test_isolation.py#L20-L34) |
+| One company could see another's data | [Filter queries by the signed-in user's company](accounts/views.py#L32-L54). | Each new view needs the same check. [Test](tests/accounts/test_isolation.py#L20-L34) |
 | Someone could change the audit trail | [Block updates and deletes in PostgreSQL](audit/migrations/0002_append_only_trigger.py#L3-L13). | Corrections need a new entry. [Test](tests/test_database_role.py#L72-L80) |
 
 ## [Connect your own agent](runtime/README.md#connect-your-own-agent)

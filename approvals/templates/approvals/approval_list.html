@@ -2,6 +2,7 @@
 {% load i18n %}
 {% block content %}
 <h1>{% translate "Approvals" %}</h1>
+<div class="table-wrap" role="region" tabindex="0" aria-label="{% translate 'Approvals' %}">
 <table>
   <tr><th>{% translate "Order" %}</th><th>{% translate "Agent" %}</th><th>{% translate "Amount" %}</th><th>{% translate "Reason" %}</th><th>{% translate "Waiting since (UTC)" %}</th><th></th></tr>
   {% for approval in object_list %}
@@ -22,6 +23,7 @@
   <tr><td colspan="6">{% translate "No order is waiting for approval." %}</td></tr>
   {% endfor %}
 </table>
+</div>
 {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">{% translate "Earlier" %}</a>{% endif %}
 {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">{% translate "Later" %}</a>{% endif %}
 {% endblock %}

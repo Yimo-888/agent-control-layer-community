@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% load i18n tz %}
+{% block title %}{% translate "Dashboard" %} · {{ block.super }}{% endblock %}
+{% block content %}
+<header class="overview">
+  <h1>{% translate "Dashboard" %}</h1>
+  <div class="refresh">
+    <span id="refresh-error" role="status" hidden>{% translate "Update failed. Retrying…" %}</span>
+    <button type="button" id="refresh-toggle" class="secondary" hidden>
+      <span>{% translate "Pause updates" %}</span><span hidden>{% translate "Resume updates" %}</span>
+    </button>
+    <noscript><a href="">{% translate "Refresh" %}</a></noscript>
+  </div>
+</header>
+
+{% timezone "UTC" %}
+<div id="snapshot">
+  <div class="as-of">
+    <time datetime="{{ now|date:'c' }}">{% translate "Updated" %} {{ now|date:"Y-m-d H:i:s" }} UTC</time>
+    <span id="frequency">{% translate "Every 15 seconds" %}</span>
+  </div>
+
+  <section class="panel queue" aria-labelledby="queue-title">
+    <header>
+      <h2 id="queue-title">{% translate "Needs review" %} <span class="count">{{ waiting_runs|length }}</span></h2>
+      {% if waiting_runs %}<small>{% translate "Oldest first" %}</small>{% endif %}
+    </header>
+    {% if waiting_runs %}
+    <table aria-labelledby="queue-title">
+      <thead><tr>
+        <th>{% translate "Agent" %}</th><th>{% translate "Reason" %}</th>
+        <th>{% translate "Waiting time" %}</th><th><span class="sr-only">{% translate "Action" %}</span></th>
+      </tr></thead>
+      <tbody>
+      {% for run in waiting_runs %}
+        <tr>
+          <th scope="row">{{ run.agent.name }}<small>{{ run.context.goal }}</small></th>
+          <td data-label="{% translate 'Reason' %}">
+            {% if run.waiting.reference %}{% translate "Create ticket" %} · {% translate run.waiting.category %}
+            {% else %}{{ run.waiting.tool }} <code>{{ run.waiting.code|default:run.checkpoint }}</code>{% endif %}
+          </td>
+          <td data-label="{% translate 'Waiting time' %}">{% if run.updated_at > minute_ago %}{% translate "Less than a minute" %}{% else %}{{ run.updated_at|timesince:now }}{% endif %}</td>
+          <td class="action"><a class="button" href="{% url 'runtime-detail' run.pk %}">{% translate "Review" %}<span class="sr-only"> {{ run.agent.name }} · {{ run.context.goal }}</span><span aria-hidden="true">→</span></a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="empty">{% translate "No runs need a decision right now." %}</p>
+    {% endif %}
+  </section>
+
+  <div class="metrics">
+    <div class="metric">
+      <h2><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>{% translate "Running" %}</h2>
+      <strong>{{ running }}</strong>
+    </div>
+    <div class="metric">
+      <h2><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg>{% translate "Waiting" %}</h2>
+      <strong>{{ waiting_runs|length }}</strong>
+    </div>
+    <div class="metric">
+      <h2><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 2 21h20zM12 10v4m0 3v.2"/></svg>{% translate "Failed or stopped" %}</h2>
+      <strong>{{ incidents }}</strong>
+      <small>{% translate "Last 7 days" %}</small>
+    </div>
+    <div class="metric">
+      <h2><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v20M18 7c0-5-12-5-12 1 0 5 12 3 12 8 0 6-12 5-12 1"/></svg>{% translate "Cost this month" %}</h2>
+      {% include "runtime/month_cost.html" %}
+    </div>
+  </div>
+
+  <section class="panel" aria-labelledby="agents-title">
+    <header>
+      <h2 id="agents-title">{% translate "Agents" %} <span class="count">{{ agents|length }}</span></h2>
+      <a href="{% url 'agent-list' %}">{% translate "Manage agents" %}</a>
+    </header>
+    {% if agents %}
+    <table aria-labelledby="agents-title">
+      <thead><tr>
+        <th>{% translate "Agent" %}</th><th>{% translate "Status" %}</th>
+        <th>{% translate "Last activity" %}</th><th>{% translate "Runs in 7 days" %}</th>
+        <th>{% translate "Success rate" %}</th><th>{% translate "Waiting" %}</th>
+        <th>{% translate "Cost this month" %}</th>
+      </tr></thead>
+      <tbody>
+      {% for row in agents %}
+        <tr>
+          <th scope="row">{{ row.agent.name }}</th>
+          <td data-label="{% translate 'Status' %}"><span class="badge {{ row.agent.status }}">{% translate row.agent.get_status_display %}</span></td>
+          <td data-label="{% translate 'Last activity' %}">{% if row.last %}{{ row.last|date:"Y-m-d H:i" }}{% else %}{% translate "No runs yet" %}{% endif %}</td>
+          <td data-label="{% translate 'Runs in 7 days' %}">{{ row.starts }}</td>
+          <td data-label="{% translate 'Success rate' %}">{% if row.success_rate != None %}{{ row.success_rate|floatformat:"-1" }}%{% else %}—{% endif %}</td>
+          <td data-label="{% translate 'Waiting' %}">{{ row.waiting }}</td>
+          <td data-label="{% translate 'Cost this month' %}">{% include "runtime/month_cost.html" with cost=row.cost %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="footnote">{% translate "Success rate counts finished runs started in the last 7 days. Stopped runs count as unsuccessful." %}</p>
+    {% else %}
+    <p class="empty">{% translate "No agents yet." %} <a href="{% url 'agent-add' %}">{% translate "Add agent" %}</a></p>
+    {% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="latest-title">
+    <header><h2 id="latest-title">{% translate "Latest runs" %}</h2><a href="{% url 'runtime-runs' %}">{% translate "All runs" %}</a></header>
+    {% if latest %}
+    <table aria-labelledby="latest-title">
+      <thead><tr>
+        <th>{% translate "Goal" %}</th><th>{% translate "Agent" %}</th>
+        <th>{% translate "Status" %}</th><th>{% translate "Model calls" %}</th><th>{% translate "Updated" %}</th>
+      </tr></thead>
+      <tbody>
+      {% for run in latest %}
+        <tr>
+          <th scope="row"><a href="{% url 'runtime-detail' run.pk %}">{{ run.context.goal|default:run.trace }}</a></th>
+          <td data-label="{% translate 'Agent' %}">{{ run.agent.name }}</td>
+          <td data-label="{% translate 'Status' %}">
+            <span class="badge {{ run.status }}">{% translate run.status %}</span>
+            {% if run.status == "running" and run.updated_at <= stale_before %}<small class="warning">{% translate "No recent update" %}</small>{% endif %}
+          </td>
+          <td data-label="{% translate 'Model calls' %}">{{ run.calls }}</td>
+          <td data-label="{% translate 'Updated' %}">{{ run.updated_at|date:"Y-m-d H:i" }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="empty">{% translate "Runs will appear here when an agent starts a task." %}</p>
+    {% endif %}
+  </section>
+  <p class="footnote">{% translate "All times are UTC. Monthly costs use the call time and exclude unpriced calls." %}</p>
+</div>
+{% endtimezone %}
+{% include "runtime/refresh.html" %}
+{% endblock %}

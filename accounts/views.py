@@ -3,11 +3,12 @@
 from typing import Any
 
 from django.contrib.auth.mixins import UserPassesTestMixin
+from django.contrib.auth.views import LoginView
 from django.db import IntegrityError, models, transaction
 from django.db.models import QuerySet
 from django.forms import ModelChoiceField, ModelForm
 from django.http import HttpRequest, HttpResponse
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.utils.translation import gettext
 from django.views.generic import CreateView, ListView, UpdateView
 from django.views.generic.edit import ModelFormMixin
@@ -16,6 +17,16 @@ from accounts.forms import MemberForm, TeamForm
 from accounts.models import Company, Team, User
 from accounts.services import company_for
 from audit.services import form_changes, record
+
+
+class Login(LoginView):
+    """Keep Django's safe next URL handling and choose a landing page by role."""
+
+    def get_default_redirect_url(self) -> str:
+        """Open the dashboard for users who can view runs."""
+        if company_for(self.request.user, admin_only=True) is not None:
+            return reverse("runtime-dashboard")
+        return super().get_default_redirect_url()
 
 
 class CompanyMixin(UserPassesTestMixin):

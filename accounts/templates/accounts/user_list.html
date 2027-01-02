@@ -2,6 +2,7 @@
 {% load i18n %}
 {% block content %}
 <h1>{% translate "Members" %}</h1>
+<div class="table-wrap" role="region" tabindex="0" aria-label="{% translate 'Members' %}">
 <table>
   <tr><th>{% translate "Username" %}</th><th>{% translate "Role" %}</th><th>{% translate "Team" %}</th><th>{% translate "Active" %}</th></tr>
   {% for member in object_list %}
@@ -13,4 +14,5 @@
   </tr>
   {% endfor %}
 </table>
+</div>
 {% endblock %}

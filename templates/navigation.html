@@ -1,0 +1,48 @@
+{% load i18n %}
+<nav aria-label="{% translate 'Main navigation' %}">
+  <div class="links">
+    {% if user.role == "admin" %}
+    <a href="{% url 'runtime-dashboard' %}"{% if page == "runtime-dashboard" %} aria-current="page"{% endif %}>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v9H3zM14 3h7v5h-7zM3 16h7v5H3zM14 12h7v9h-7z"/></svg>
+      {% translate "Dashboard" %}
+    </a>
+    <a href="{% url 'runtime-runs' %}"{% if page == "runtime-runs" or page == "runtime-detail" %} aria-current="page"{% endif %}>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>
+      {% translate "Runs" %}
+    </a>
+    {% endif %}
+    {% if user.role != "viewer" %}
+    <a href="{% url 'approval-list' %}"{% if page == "approval-list" %} aria-current="page"{% endif %}>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M9 2h6v4H9zM8 13l3 3 5-6"/></svg>
+      {% translate "Approvals" %}
+    </a>
+    {% endif %}
+    <a href="{% url 'agent-list' %}"{% if page|slice:":6" == "agent-" or page == "runtime-settings" %} aria-current="page"{% endif %}>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 3v4M10 3h4M1 12v3M23 12v3M9 12v2M15 12v2"/></svg>
+      {% translate "Agents" %}
+    </a>
+  </div>
+  <div class="settings-label" id="settings-label">{% translate "Settings" %}</div>
+  <div class="links" role="group" aria-labelledby="settings-label">
+    {% if user.role == "admin" %}
+    <a href="{% url 'runtime-prices' %}"{% if page == "runtime-prices" %} aria-current="page"{% endif %}>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h9l10 10-9 9L3 12z"/><circle cx="8" cy="8" r="1.5"/></svg>
+      {% translate "Model prices" %}
+    </a>
+    {% endif %}
+    <a href="{% url 'team-list' %}"{% if page|slice:":5" == "team-" %} aria-current="page"{% endif %}>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4"/></svg>
+      {% translate "Teams" %}
+    </a>
+    <a href="{% url 'member-list' %}"{% if page|slice:":7" == "member-" %} aria-current="page"{% endif %}>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M18 15q4 1 4 6"/></svg>
+      {% translate "Members" %}
+    </a>
+    {% if user.role == "admin" %}
+    <a href="{% url 'audit-list' %}"{% if page == "audit-list" %} aria-current="page"{% endif %}>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 3h12l4 4v14H4zM15 3v5h5M8 12h8M8 16h6"/></svg>
+      {% translate "Audit log" %}
+    </a>
+    {% endif %}
+  </div>
+</nav>

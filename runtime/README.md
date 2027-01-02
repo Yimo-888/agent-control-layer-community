@@ -6,6 +6,14 @@ Use the existing Django deployment and run migrations before starting the server
 
 Use any HTTP client or the standalone [Python client](../sdk/client.py). The server doesn't import or execute tenant code. In production, terminate TLS at your trusted proxy and keep secrets in the host's credential store. Do not log request headers or bodies at the proxy. Use the restricted database role described in [Operations](../docs/operations.md).
 
+## Dashboard
+
+Company admins land on **Dashboard** (`/dashboard/`) after login unless they followed a link to another page. The oldest requests for a decision appear first. **Review** opens the run where you can respond. The dashboard updates every 15 seconds. You can pause updates, and the review form never refreshes automatically.
+
+All times are UTC. Running and waiting counts are current. The failure card counts runs that failed or stopped in the past seven days. Each agent's seven-day count uses start times. Its success rate divides successes by finished runs in that group, including failures and stops. A dash means none have finished. The ten latest runs are ordered by last activity. **No recent update** marks a running task with no update for at least 30 minutes.
+
+The monthly cost sums priced usage events by call time, even for runs that started earlier. When any calls are unpriced, the dashboard shows their count alongside any known subtotal. Open a run for its exact recorded cost.
+
 ## Policy
 
 ```json
