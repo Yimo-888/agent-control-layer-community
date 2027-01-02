@@ -151,6 +151,9 @@ msgstr "连接设置"
 msgid "Copy the key now. Store it in the connector's secret manager."
 msgstr "请立即复制密钥，并存入连接器的密钥管理器。"
 
+msgid "Cost"
+msgstr "费用"
+
 msgid "Cost this month"
 msgstr "本月费用"
 

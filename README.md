@@ -16,6 +16,10 @@ When an AI agent can't access a product catalog, should it try again, use anothe
 
 ## A blocked task, step by step
 
+The [dashboard](runtime/README.md#dashboard) lists the oldest waiting runs first. In this demo, the catalog agent needs a decision. The **Cost** column shows which runs have a known subtotal and which are still unpriced.
+
+![Demo dashboard with one catalog run awaiting review, three agents and the cost of each recent run](docs/images/dashboard.png)
+
 **1. Waiting for a decision.** The catalog denied access. A reviewer can retry after a fix, switch sources, or stop the task.
 
 ![Catalog agent waiting for review after HTTP 403, with Retry after fix, Use another source and Stop task buttons](docs/images/task-blocked.png)

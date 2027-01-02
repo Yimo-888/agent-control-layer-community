@@ -22,7 +22,7 @@ class Cost:
     @property
     def display(self) -> str:
         """Round only for this view, keeping small charges distinct from free calls."""
-        if self.usd is None:
+        if self.usd is None or (self.unpriced and self.usd == 0):
             return ""
         if 0 < self.usd < Decimal("0.01"):
             return "<$0.01"
@@ -83,12 +83,29 @@ def dashboard(company: Company) -> dict[str, Any]:
         )
 
     activity = runs.select_related("agent")
+    # Limit the join to the ten displayed runs, but include calls from earlier months.
+    newest = activity.order_by("-updated_at", "-pk")
+    own_events = Q(usageevent__company=company)
+    rows = newest.filter(pk__in=newest.values("pk")[:10]).annotate(
+        event_count=Count("usageevent", filter=own_events),
+        known_usd=Sum("usageevent__usd", filter=own_events),
+        missing=Count("usageevent", filter=own_events & Q(usageevent__pricing_status="unpriced")),
+    )
+    latest = []
+    for run in rows:
+        # Runs started before usage events existed can include audit-only calls.
+        if run.calls > run.event_count:
+            amount = run.usd if run.calls > run.unpriced_count else None
+            cost = Cost(amount, run.unpriced_count)
+        else:
+            cost = Cost(run.known_usd, run.missing)
+        latest.append((run, cost))
     return {
         "now": now,
         "minute_ago": now - timedelta(minutes=1),
         "stale_before": now - timedelta(minutes=30),
         "waiting_runs": activity.filter(status="waiting").order_by("updated_at", "pk"),
-        "latest": activity.order_by("-updated_at", "-pk")[:10],
+        "latest": latest,
         "running": sum(row["running"] for row in stats.values()),
         "incidents": sum(row["incidents"] for row in stats.values()),
         "cost": Cost(

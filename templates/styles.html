@@ -151,7 +151,9 @@ td > a.button { margin: 0; min-height: 2.35rem; padding-inline: .85rem }
 .panel header { padding: 1rem 1.15rem; margin: 0; font-size: .9rem }
 .panel h2 { display: flex; gap: .65rem; align-items: center; font-size: 1.1rem }
 .count, .badge { display: inline-flex; align-items: center; gap: .4rem; background: #eaf0f5; color: #385067; padding: .22rem .64rem; border-radius: 2rem; font-size: .8rem; font-weight: 630; line-height: 1.5; letter-spacing: normal }
-.badge { text-transform: capitalize }
+.badge { text-transform: capitalize; white-space: nowrap }
+.panel thead th { overflow-wrap: normal }
+.panel tbody th { min-width: 9rem }
 .badge.succeeded, .badge.active { color: #11644d; background: #def5ec }
 .badge.running { color: #1c5096; background: #e4efff }
 .badge.failed, .badge.stopped { color: #97263b; background: #fde8ec }

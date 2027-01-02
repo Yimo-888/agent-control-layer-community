@@ -66,7 +66,7 @@
     </div>
     <div class="metric">
       <h2><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v20M18 7c0-5-12-5-12 1 0 5 12 3 12 8 0 6-12 5-12 1"/></svg>{% translate "Cost this month" %}</h2>
-      {% include "runtime/month_cost.html" %}
+      {% include "runtime/dashboard_cost.html" %}
     </div>
   </div>
 
@@ -92,7 +92,7 @@
           <td data-label="{% translate 'Runs in 7 days' %}">{{ row.starts }}</td>
           <td data-label="{% translate 'Success rate' %}">{% if row.success_rate != None %}{{ row.success_rate|floatformat:"-1" }}%{% else %}—{% endif %}</td>
           <td data-label="{% translate 'Waiting' %}">{{ row.waiting }}</td>
-          <td data-label="{% translate 'Cost this month' %}">{% include "runtime/month_cost.html" with cost=row.cost %}</td>
+          <td data-label="{% translate 'Cost this month' %}">{% include "runtime/dashboard_cost.html" with cost=row.cost %}</td>
         </tr>
       {% endfor %}
       </tbody>
@@ -109,10 +109,11 @@
     <table aria-labelledby="latest-title">
       <thead><tr>
         <th>{% translate "Goal" %}</th><th>{% translate "Agent" %}</th>
-        <th>{% translate "Status" %}</th><th>{% translate "Model calls" %}</th><th>{% translate "Updated" %}</th>
+        <th>{% translate "Status" %}</th><th>{% translate "Model calls" %}</th>
+        <th>{% translate "Cost" %}</th><th>{% translate "Updated" %}</th>
       </tr></thead>
       <tbody>
-      {% for run in latest %}
+      {% for run, run_cost in latest %}
         <tr>
           <th scope="row"><a href="{% url 'runtime-detail' run.pk %}">{{ run.context.goal|default:run.trace }}</a></th>
           <td data-label="{% translate 'Agent' %}">{{ run.agent.name }}</td>
@@ -121,6 +122,7 @@
             {% if run.status == "running" and run.updated_at <= stale_before %}<small class="warning">{% translate "No recent update" %}</small>{% endif %}
           </td>
           <td data-label="{% translate 'Model calls' %}">{{ run.calls }}</td>
+          <td data-label="{% translate 'Cost' %}">{% include "runtime/dashboard_cost.html" with cost=run_cost %}</td>
           <td data-label="{% translate 'Updated' %}">{{ run.updated_at|date:"Y-m-d H:i" }}</td>
         </tr>
       {% endfor %}

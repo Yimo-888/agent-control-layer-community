@@ -103,7 +103,8 @@ def test_isolation_in_every_section(page: Client, agent: Agent, other_agent: Age
     response = page.get("/dashboard/")
     html = response.content.decode()
     assert "private_goal" not in html and other_agent.name not in html
-    assert list(response.context["waiting_runs"]) == list(response.context["latest"]) == [mine]
+    assert list(response.context["waiting_runs"]) == [mine]
+    assert [item for item, _ in response.context["latest"]] == [mine]
     assert len(response.context["agents"]) == 1
     assert response.context["running"] == response.context["incidents"] == 0
     assert "$1.20" in html and "Unpriced calls" not in html
@@ -167,7 +168,7 @@ def test_month_uses_utc_event_time_and_preserves_precision(
     first, last = context["agents"]
     assert first["cost"].usd == Decimal("1.234001") and first["cost"].unpriced == 1
     assert last["cost"].usd == Decimal("0.003") and last["cost"].unpriced == 0
-    html = response.content.decode()
+    html = response.content.decode().split('aria-labelledby="latest-title"')[0]
     assert all(word in html for word in ("UTC", "$1.24", "$1.23", "&lt;$0.01", "Known subtotal"))
     assert html.count("Unpriced calls: 1") == 2
     assert "$12,345" not in html and "$6,789" not in html
@@ -179,7 +180,7 @@ def test_only_unpriced_calls_never_look_free(page: Client, agent: Agent) -> None
     call(item, None)
     response = page.get("/dashboard/")
     assert response.context["cost"].usd is None
-    assert response.content.count(b"Unpriced calls: 2") == 2
+    assert response.content.count(b"Unpriced calls: 2") == 3
     assert b"$0" not in response.content
     assert response.context["agents"][0]["success_rate"] is None
 
@@ -187,7 +188,39 @@ def test_only_unpriced_calls_never_look_free(page: Client, agent: Agent) -> None
 def test_free_price_is_distinct_from_unpriced(page: Client, agent: Agent) -> None:
     call(run(agent, "succeeded"), "0")
     html = page.get("/dashboard/").content
-    assert html.count(b"$0.00") == 2 and b"Unpriced calls" not in html
+    assert html.count(b"$0.00") == 3 and b"Unpriced calls" not in html
+
+
+def test_latest_costs_are_per_run_across_months(page: Client, agent: Agent) -> None:
+    priced = run(agent, "succeeded", started=30 * DAY, goal="priced_run")
+    call(priced, "1.234", NOW - 20 * DAY)
+    call(priced, "0.004")
+    mixed = run(agent, "running", goal="mixed_run")
+    call(mixed, "0.002")
+    call(mixed, None)
+    call(run(agent, "failed", goal="unknown_run"), None)
+    run(agent, "running", goal="empty_run")
+
+    html = (
+        page.get("/dashboard/").content.decode().split('<table aria-labelledby="latest-title">')[1]
+    )
+    assert "<th>Cost</th>" in html
+    empty, unknown, partial, known = html.split("<tbody>")[1].split("</tr>")[:4]
+    assert "empty_run" in empty and "No calls" in empty
+    assert "unknown_run" in unknown and "Unpriced" in unknown and "$" not in unknown
+    assert "mixed_run" in partial and "Known subtotal" in partial and "&lt;$0.01" in partial
+    assert "priced_run" in known and "$1.24" in known and "Unpriced" not in known
+    assert "$6,789" not in html and "$12,345" not in html
+
+
+def test_latest_includes_older_calls_without_event_rows(page: Client, agent: Agent) -> None:
+    item = run(agent, "succeeded")
+    Run.objects.filter(pk=item.pk).update(calls=2, usd="2.3456", unpriced_count=1, priced=False)
+    html = page.get("/dashboard/").content.decode()
+    assert "$2.35" in html and "Known subtotal" in html and "Unpriced calls: 1" in html
+    Run.objects.filter(pk=item.pk).update(usd=0, unpriced_count=2)
+    html = page.get("/dashboard/").content.decode()
+    assert "Unpriced calls: 2" in html and "$0" not in html
 
 
 def test_ten_most_recent_updates_and_stale_threshold(page: Client, agent: Agent) -> None:
@@ -198,7 +231,7 @@ def test_ten_most_recent_updates_and_stale_threshold(page: Client, agent: Agent)
     fresh = run(agent, "running", timedelta(minutes=29, seconds=59), started=2 * DAY)
     newest = run(agent, "failed", started=20 * DAY)
     response = page.get("/dashboard/")
-    items = list(response.context["latest"])
+    items = [item for item, _ in response.context["latest"]]
     assert len(items) == 10 and items[:3] == [newest, fresh, stale]
     assert b"excluded" not in response.content
     assert response.content.count(b"No recent update") == 1
