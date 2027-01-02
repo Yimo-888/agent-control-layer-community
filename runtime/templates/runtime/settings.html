@@ -18,7 +18,7 @@
 <details><summary>{% translate "Example policy" %}</summary>
 <pre>{"reads":{"lookup":{"item":{"type":"integer","minimum":1}}},
  "max_calls":10,"max_tokens":100000,"tickets":false}</pre>
-{% translate "For financial research, paste the output from" %} <code>python -m finagent.managed --policy</code>.
+{% translate "Replace this example with the tools your agent can read." %}
 </details>
 {% if error %}<p role="alert">{% translate "Check the provider, service tier and policy fields. Manage rates under Model prices. The saved settings are shown below." %}</p>{% endif %}
 <form method="post">{% csrf_token %}

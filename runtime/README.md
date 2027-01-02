@@ -183,27 +183,81 @@ report = collector.finish(key="u2", request_model=requested_model, ms=elapsed_ms
 - [Anthropic cache accounting](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) reports uncached `input_tokens` separately from `cache_read_input_tokens` and `cache_creation_input_tokens`. The split comes from `cache_creation.ephemeral_5m_input_tokens` and `cache_creation.ephemeral_1h_input_tokens`. The helper takes `output_tokens` directly.
 - Missing or contradictory counts stay absent. An explicit zero write total permits an empty map. A positive total with an absent, partial or inconsistent split goes entirely under `unknown`. A finished response with no usage produces a metadata-only event. The server records incomplete reports as unpriced.
 
-## Financial Research Agent
+## Connect your own agent
 
-Use a Financial Research Agent checkout that includes `finagent.managed` and `evals.connector_demo`. The managed CLI sends events to Community. The agent's regular CLI and evidence web app run independently.
+Allow about 10 minutes. You need [uv](https://docs.astral.sh/uv/), Docker with Compose and Python 3.11+ for the agent. This test uses a local lookup and a fake OpenAI Responses result. It needs no provider key or paid call.
 
-To test the connection without a provider account, prepare the [local test services](../CONTRIBUTING.md#local-checks) and run this command from the Community checkout. Use an absolute path to a trusted checkout with its dependencies installed. Set `FINAGENT_PYTHON` if the agent's interpreter is outside `venv/bin/python`.
+1. **Start the demo.** From a clean Community checkout, run `sh scripts/demo.sh`. Leave it running. Open [Runs](http://127.0.0.1:8000/runs/) and sign in with the username and password printed in the terminal. Use this server for your own agent and leave **Catalog agent** waiting.
 
-```sh
-FINAGENT_ROOT=/path/to/financial-research-agent \
-  uv run --locked --env-file .env pytest --no-cov -q tests/test_financial_bridge.py
-```
+2. **Add an agent.** Choose **Agents → Add agent**, name it `My agent` and click **Save**. Open **Connection** on its row. Paste this policy into the text box above **Save policy**, replacing the existing JSON.
 
-The [integration test](../tests/test_financial_bridge.py) imports the exported tool policy and runs the connector in separate processes against a temporary Django server. It simulates the model and an SEC access failure. It checks switching sources, stopping, retrying after a tool is removed from the policy, and resuming without duplicate usage. These tests skip when `FINAGENT_ROOT` is unset.
+   ```json
+   {"reads":{"lookup":{"item":{"type":"integer","minimum":1}}}}
+   ```
 
-For a live run, start the [local service](../docs/operations.md#create-your-first-company) on `127.0.0.1:8001` if the agent's UI uses port 8000. In the financial checkout, run `venv/bin/python -m finagent.managed --policy`. Save the JSON under **Agents → Connection** for a dedicated registration, issue a key and resume the agent. Set `CONTROL_URL=http://127.0.0.1:8001`, `CONTROL_TOKEN` and `CONTROL_ENV=local` in the agent's private `.env`. If a proxy is configured, include `127.0.0.1,localhost,::1` in `NO_PROXY`. Keep the agent's provider and SEC settings on the agent host.
+   Click **Save policy**, then **Issue key**. Copy the key before leaving the page. It appears only once. Return to **Agents** and click **Resume** on the same row to activate the agent.
 
-```sh
-# Run in the financial checkout. This uses the configured model and may incur charges.
-venv/bin/python -m finagent.managed --ticker AAPL "What was Apple's FY2023 revenue?"
-```
+3. **Copy the SDK.** In a second terminal at the Community root, run these commands. Use an empty project for this test. In an existing project, put `sdk/` beside your agent's entry point. Paste the agent key at the hidden prompt.
 
-Search **Runs** for the printed trace ID. After reviewing a blocked step, use `venv/bin/python -m finagent.managed --resume TRACE_ID` from the same directory. Keep the private checkpoint directory available across restarts.
+   ```sh
+   mkdir ../my-agent
+   cp -R sdk ../my-agent/
+   cd ../my-agent
+   export CONTROL_URL=http://127.0.0.1:8000
+   export CONTROL_TOKEN="$(python3 -c 'from getpass import getpass; print(getpass("Agent key: "))')"
+   export TRACE_ID="$(python3 -c 'from uuid import uuid4; print(uuid4())')"
+   ```
+
+4. **Run one task.** Save this as `agent.py` next to `sdk/` and run `python3 agent.py` in the same terminal. The agent checks permission before reading. The lookup value stays local.
+
+   ```python
+   import os
+   from uuid import UUID, uuid4
+
+   from sdk.client import Control
+   from sdk.usage import openai_responses
+
+   trace = UUID(os.environ["TRACE_ID"])
+   control = Control(os.environ["CONTROL_URL"], os.environ["CONTROL_TOKEN"], trace)
+   state = control.start("check_stock", "v1", "demo")
+   if state["status"] != "running" or state["checkpoint"]:
+       raise SystemExit("Use a fresh TRACE_ID for this example")
+
+   inventory = {42: "in stock"}
+   args = {"item": 42}
+   if not control.authorize("read1", "lookup", args):
+       raise SystemExit("Read denied")
+   print(inventory[args["item"]])  # Local lookup
+   control.event("result1", "result", tool="lookup", code="ok")
+   if control.event("plan1", "decision", code="request_model")["status"] != "running":
+       raise SystemExit("Run stopped")
+
+   response = {
+       "id": f"resp_{uuid4().hex}", "model": "demo-model",
+       "usage": {
+           "input_tokens": 100, "output_tokens": 25,
+           "input_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0},
+       },
+   }
+   report = openai_responses(response, key="usage1", request_model="demo-model", ms=80)
+   usage = control.event(**report)
+   if usage["status"] != "running":
+       raise SystemExit("Run stopped")
+   done = control.event("done", "finish", code="ok")
+   print(trace, done["status"], usage["pricing_status"])
+   ```
+
+5. **Check the timeline.** In **Runs**, search for the printed trace ID and open **My agent · check_stock**. Look for an allowed read, a successful result, one model call (100 in / 25 out) and a successful finish. Expect **Cost unavailable** on this first run.
+
+6. **See a cost.** In **Agents → Connection**, set **Default provider** to `openai` and **Service tier** to **Standard**, then click **Save policy**. In **Model prices**, enter provider `openai`, model `demo-model`, input `1` and output `4` (sample USD rates per million tokens). Leave the other fields blank and click **Save price**.
+
+   Repeat just the `export TRACE_ID` line, then run `python3 agent.py` again. Look for `Est. $0.000200000000` on the new run. The first stays unpriced because prices apply only to new calls.
+
+For real calls, pass the finished response, requested model and elapsed milliseconds to [the usage helper](#python-usage-helpers). It supplies the provider. A reported tier overrides the connection setting. Use the exact response model for pricing.
+
+**If an authorized read returns HTTP 403**, send `control.event("block1", "blocked", tool="lookup", code="http_403")` instead of the success result. Save your place and pause for review in **Runs → Needs review**. Reconnect with the same `TRACE_ID` and fetch `state = control.status()`. Wait while the status is `waiting` and exit on `stopped`.
+
+Once `running`, read `state["feedback"]["block1"]["choice"]`. For `retry`, use the same tool. For `alternate`, choose another allowed source. In both cases, call `control.authorize()` with a fresh event key such as `read2` before reading. See [examples/agent.py](../examples/agent.py).
 
 ## Wire protocol
 

@@ -61,7 +61,7 @@ Local test run on 2027-01-01 · **782 tests passed** · **95.61% coverage** · [
 | One company could see another's data | [Filter queries by the signed-in user's company](accounts/views.py#L21-L43). | Each new view needs the same check. [Test](tests/accounts/test_isolation.py#L20-L34) |
 | Someone could change the audit trail | [Block updates and deletes in PostgreSQL](audit/migrations/0002_append_only_trigger.py#L3-L13). | Corrections need a new entry. [Test](tests/test_database_role.py#L72-L80) |
 
-## Connect your own agent
+## [Connect your own agent](runtime/README.md#connect-your-own-agent)
 
 ```mermaid
 flowchart LR
@@ -76,7 +76,7 @@ flowchart LR
     D -->|Resume by trace ID| P
 ```
 
-[Create a company](docs/operations.md), register an agent and set its tool policy. Start with the [Python example](runtime/README.md#python-example) or use any HTTP client with the [API guide](runtime/README.md#wire-protocol).
+Try the 10-minute walkthrough on the demo server with a local tool and a simulated model response. For your own deployment, [create a company](docs/operations.md) and use the [Python client](sdk/client.py) or the [HTTP API](runtime/README.md#wire-protocol).
 
 The [Python usage helpers](runtime/README.md#python-usage-helpers) turn finished OpenAI Responses, Chat Completions and Anthropic Messages calls into replayable JSON events. They also support streaming and require only the standard library.
 

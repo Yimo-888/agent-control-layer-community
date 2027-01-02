@@ -208,9 +208,6 @@ msgstr "查找任务"
 msgid "For example x.myshopify.com"
 msgstr "例如 x.myshopify.com"
 
-msgid "For financial research, paste the output from"
-msgstr "接入金融研究智能体时，请粘贴以下命令的输出"
-
 msgid "Guidance to the connector · omit credentials and private data"
 msgstr "给连接器的指引 · 请勿填写凭据或隐私数据"
 
@@ -424,6 +421,9 @@ msgstr "拒绝"
 
 msgid "Replace current key"
 msgstr "更换当前密钥"
+
+msgid "Replace this example with the tools your agent can read."
+msgstr "请将示例中的工具替换为智能体可调用的只读工具。"
 
 msgid "Reset to inherited"
 msgstr "恢复继承"
