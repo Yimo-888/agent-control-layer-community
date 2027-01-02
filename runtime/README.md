@@ -233,9 +233,11 @@ Allow about 10 minutes. You need [uv](https://docs.astral.sh/uv/), Docker with C
        raise SystemExit("Run stopped")
 
    response = {
-       "id": f"resp_{uuid4().hex}", "model": "demo-model",
+       "id": f"resp_{uuid4().hex}",
+       "model": "demo-model",
        "usage": {
-           "input_tokens": 100, "output_tokens": 25,
+           "input_tokens": 100,
+           "output_tokens": 25,
            "input_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0},
        },
    }
